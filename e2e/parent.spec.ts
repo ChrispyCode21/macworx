@@ -409,9 +409,7 @@ test('a bad_day on the summary read says something went wrong, not a streak prob
   await expect(page.getByRole('alert')).toHaveText('Something went wrong on our side. Try again in a minute.')
 })
 
-test('a bad_day on the re-read after a refused removal says something went wrong, not a streak problem', async ({
-  page,
-}) => {
+test('the refusal line shows even when her numbers cannot be read again', async ({ page }) => {
   let summaryReads = 0
   await page.route('/api/parent/**', (route) => {
     const path = new URL(route.request().url()).pathname
@@ -427,7 +425,12 @@ test('a bad_day on the re-read after a refused removal says something went wrong
   await page.getByLabel('Reason · required').fill('Too many')
   await page.getByRole('button', { name: /^Review/ }).click()
   await page.getByRole('button', { name: 'Confirm' }).click()
-  await expect(page.getByRole('alert')).toHaveText('Something went wrong on our side. Try again in a minute.')
+  const alerts = page.getByRole('alert')
+  await expect(alerts.filter({ hasText: 'She has 41 Macaronis' })).toBeVisible()
+  // The failed re-read is a bad_day: it says something went wrong, not a streak problem.
+  await expect(
+    alerts.filter({ hasText: 'Something went wrong on our side. Try again in a minute.' }),
+  ).toBeVisible()
 })
 
 test('her app at / never shows the parent page', async ({ page }) => {
@@ -834,9 +837,9 @@ test('a refusal at Confirm shows her balance and keeps the numbers', async ({ pa
   await page.getByLabel('Reason · required').fill('Fixing the count')
   await page.getByRole('button', { name: /^Review/ }).click()
   await page.getByRole('button', { name: 'Confirm' }).click()
-  // Her balance is read again for the line (the 409 carries none): 41 here.
+  // The line says the balance the 409 carries (3), not the summary's (41).
   await expect(page.getByRole('alert')).toHaveText(
-    "She has 41 Macaronis, so you can't remove more than that. Her balance can't go below 0.",
+    "She has 3 Macaronis, so you can't remove more than that. Her balance can't go below 0.",
   )
   await expect(page.getByLabel('Macaronis to remove')).toHaveValue('5')
 })

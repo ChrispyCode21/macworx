@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react'
 import { COPY } from '../../copy'
-import { adjustBalance, getSummary } from '../../parent/api'
+import { adjustBalance } from '../../parent/api'
 import type { ParentResult } from '../../parent/api'
 import { balanceAfter, checkAdjust, parseAmount } from '../../parent/adjust'
 import type { AdjustCheck } from '../../parent/adjust'
@@ -11,30 +11,32 @@ type Failed = Extract<ParentResult<unknown>, { ok: false }>
 export type AdjustOutcome =
   | { kind: 'saved'; balance: number }
   | { kind: 'overdraw'; balance: number }
-  | { kind: 'overdraw_unread'; result: Failed }
   | { kind: 'error'; result: Failed }
   /** The page was replaced (another child chosen) while the call ran: show nothing. */
   | { kind: 'stale' }
 
+/** Her balance as an overdraw answer says it (SPEC §8), or null when the answer has none. */
+function refusedBalance(body: unknown): number | null {
+  return typeof body === 'object' && body !== null && 'balance' in body && typeof body.balance === 'number'
+    ? body.balance
+    : null
+}
+
 /**
- * Sends one adjustment. A 409 carries no balance, so it is read again for the "She has N Macaronis" line
+ * Sends one adjustment. An overdraw answer carries her balance for the "She has N Macaronis" line
  * (SPEC §5.3). Pure of React so the outcomes can be tested.
  */
 export async function submitAdjust(
   amount: number,
   note: string,
   live: { current: boolean },
-  calls = { adjustBalance, getSummary },
+  calls = { adjustBalance },
 ): Promise<AdjustOutcome> {
   const result = await calls.adjustBalance(amount, note)
   if (!live.current) return { kind: 'stale' }
   if (result.ok) return { kind: 'saved', balance: result.body.balance }
-  if (result.error !== 'overdraw') return { kind: 'error', result }
-  const latest = await calls.getSummary()
-  if (!live.current) return { kind: 'stale' }
-  return latest.ok
-    ? { kind: 'overdraw', balance: latest.body.balance }
-    : { kind: 'overdraw_unread', result: latest }
+  const balance = result.error === 'overdraw' ? refusedBalance(result.body) : null
+  return balance === null ? { kind: 'error', result } : { kind: 'overdraw', balance }
 }
 
 /**
@@ -77,13 +79,11 @@ export function useAdjust({
   live,
   onSaved,
   fail,
-  summaryFail,
 }: {
   balance: number | null
   live: RefObject<boolean>
   onSaved: () => Promise<void>
   fail: (result: Failed) => string | null
-  summaryFail: (result: Failed) => string | null
 }): AdjustState {
   const [removing, setRemovingState] = useState(false)
   const [amountText, setAmountTextState] = useState('')
@@ -124,8 +124,6 @@ export function useAdjust({
       setNotice(COPY.parentSaved(outcome.balance))
     } else if (outcome.kind === 'overdraw') {
       setProblem(COPY.parentOverdraw(outcome.balance))
-    } else if (outcome.kind === 'overdraw_unread') {
-      setProblem(summaryFail(outcome.result))
     } else {
       setProblem(fail(outcome.result))
     }
