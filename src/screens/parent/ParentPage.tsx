@@ -137,7 +137,6 @@ export function ParentPage({
     live,
     onSaved: refresh,
     fail: failure,
-    summaryFail: summaryFailure,
   })
   const streakForm = useStreakForm({ summary, live, onSaved: refresh, fail: failure })
   useEffect(() => {

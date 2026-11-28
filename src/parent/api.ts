@@ -22,7 +22,9 @@ function flag(op: 'get' | 'set' | 'clear'): boolean {
   }
 }
 
-export type ParentResult<T> = { ok: true; body: T } | { ok: false; status: number; error: string }
+/** A refusal the Worker answered with JSON also carries that answer as `body`, unchecked. */
+export type ParentResult<T> =
+  { ok: true; body: T } | { ok: false; status: number; error: string; body?: unknown }
 
 export async function parentCall<T>(path: string, init: RequestInit = {}): Promise<ParentResult<T>> {
   let response: Response
@@ -49,7 +51,12 @@ export async function parentCall<T>(path: string, init: RequestInit = {}): Promi
   flag('clear')
   return response.ok
     ? { ok: true, body: body as T }
-    : { ok: false, status: response.status, error: String((body as { error?: unknown }).error ?? 'server') }
+    : {
+        ok: false,
+        status: response.status,
+        error: String((body as { error?: unknown }).error ?? 'server'),
+        body,
+      }
 }
 
 export interface Device {

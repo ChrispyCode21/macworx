@@ -22,30 +22,27 @@ const fail = (error: string, status = 400): ParentResult<never> => ({ ok: false,
 describe('submitAdjust', () => {
   it('posts the signed amount and the note once, and reports the new balance', async () => {
     const adjustBalance = vi.fn().mockResolvedValue({ ok: true, body: { balance: 25 } })
-    const getSummary = vi.fn()
-    const out = await submitAdjust(-15, 'Counted twice', { current: true }, { adjustBalance, getSummary })
+    const out = await submitAdjust(-15, 'Counted twice', { current: true }, { adjustBalance })
     expect(adjustBalance).toHaveBeenCalledExactlyOnceWith(-15, 'Counted twice')
     expect(out).toEqual({ kind: 'saved', balance: 25 })
-    expect(getSummary).not.toHaveBeenCalled()
   })
 
-  it('reads her balance again after an overdraw reply', async () => {
-    const adjustBalance = vi.fn().mockResolvedValue(fail('overdraw', 409))
-    const getSummary = vi.fn().mockResolvedValue({ ok: true, body: { balance: 30 } })
-    const out = await submitAdjust(-41, 'x', { current: true }, { adjustBalance, getSummary })
+  it('takes her balance from the overdraw reply', async () => {
+    const refusal = { ...fail('overdraw', 409), body: { error: 'overdraw', balance: 30 } }
+    const adjustBalance = vi.fn().mockResolvedValue(refusal)
+    const out = await submitAdjust(-41, 'x', { current: true }, { adjustBalance })
     expect(out).toEqual({ kind: 'overdraw', balance: 30 })
   })
 
-  it('reports an unreadable balance after an overdraw reply', async () => {
+  it('treats an overdraw reply without a balance as a plain error', async () => {
     const adjustBalance = vi.fn().mockResolvedValue(fail('overdraw', 409))
-    const getSummary = vi.fn().mockResolvedValue(fail('offline', 0))
-    const out = await submitAdjust(-41, 'x', { current: true }, { adjustBalance, getSummary })
-    expect(out.kind).toBe('overdraw_unread')
+    const out = await submitAdjust(-41, 'x', { current: true }, { adjustBalance })
+    expect(out).toMatchObject({ kind: 'error', result: { error: 'overdraw' } })
   })
 
   it('passes other errors on, such as busy', async () => {
     const adjustBalance = vi.fn().mockResolvedValue(fail('busy', 503))
-    const out = await submitAdjust(5, 'x', { current: true }, { adjustBalance, getSummary: vi.fn() })
+    const out = await submitAdjust(5, 'x', { current: true }, { adjustBalance })
     expect(out).toMatchObject({ kind: 'error', result: { error: 'busy' } })
   })
 
@@ -55,17 +52,7 @@ describe('submitAdjust', () => {
       live.current = false
       return { ok: true, body: { balance: 60 } }
     })
-    const out = await submitAdjust(20, 'x', live, { adjustBalance, getSummary: vi.fn() })
+    const out = await submitAdjust(20, 'x', live, { adjustBalance })
     expect(out).toEqual({ kind: 'stale' })
-  })
-
-  it('says nothing when the page was replaced during the balance read', async () => {
-    const live = { current: true }
-    const adjustBalance = vi.fn().mockResolvedValue(fail('overdraw', 409))
-    const getSummary = vi.fn().mockImplementation(async () => {
-      live.current = false
-      return { ok: true, body: { balance: 30 } }
-    })
-    expect(await submitAdjust(-41, 'x', live, { adjustBalance, getSummary })).toEqual({ kind: 'stale' })
   })
 })

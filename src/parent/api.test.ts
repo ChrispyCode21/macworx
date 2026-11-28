@@ -99,6 +99,18 @@ describe('parent calls name the selected child', () => {
     ])
   })
 
+  it('passes the body of a refusal through', async () => {
+    chooseChild(2)
+    const refusal = { error: 'overdraw', balance: 40 }
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(refusal), { status: 409 }))
+    expect(await adjustBalance(-41, 'x')).toEqual({
+      ok: false,
+      status: 409,
+      error: 'overdraw',
+      body: refusal,
+    })
+  })
+
   it('fails without a child call when the household has no children', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ children: [] }), { status: 200 }))
     expect(await getSummary()).toEqual({ ok: false, status: 404, error: 'no_child' })
