@@ -9,6 +9,7 @@ import { alternatesText, filterWords, parseAlternates, sortWords } from '../../p
 import type { WordItem } from '../../parent/wordList'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
+import { LiveRegion } from '../../ui/LiveRegion'
 import { Safeguard } from '../../ui/Safeguard'
 import { TextField } from '../../ui/TextField'
 
@@ -72,11 +73,7 @@ function EditRow({
         value={alternates}
         onChange={(e) => setAlternates(e.target.value)}
       />
-      {problem && (
-        <Safeguard tone="warn" role="alert">
-          {problem}
-        </Safeguard>
-      )}
+      <LiveRegion role="alert">{problem ? <Safeguard tone="warn">{problem}</Safeguard> : null}</LiveRegion>
       <div className="edit-list-actions">
         <Button variant="primary" disabled={saving} onClick={() => void save()}>
           {saving ? COPY.contentSaving : COPY.wordsEditSave}
@@ -205,11 +202,7 @@ function EditList({ escape }: { escape: RefObject<() => boolean> }) {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      {note && (
-        <Safeguard tone="warn" role="alert">
-          {note}
-        </Safeguard>
-      )}
+      <LiveRegion role="alert">{note ? <Safeguard tone="warn">{note}</Safeguard> : null}</LiveRegion>
       {words.length === 0 && <p className="parent-note">{COPY.wordsNone}</p>}
       {words.length > 0 && shown.length === 0 && <p className="parent-note">{COPY.wordsNoMatch}</p>}
       <ul className="edit-list-rows" ref={rows}>

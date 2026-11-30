@@ -1,7 +1,11 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 
 // The parent page at /parent (SPEC §5.3), with /api/parent answered by the test. Access itself isn't here:
 // these check what the page does with the Worker's answers, and with Access's sign-in redirect.
+
+/** The alert or status lines that hold a message: the regions stay mounted, empty, the rest of the time. */
+const filled = (scope: Page | Locator, role: 'alert' | 'status') =>
+  scope.getByRole(role).filter({ hasText: /\S/ })
 
 interface Device {
   id: number
@@ -103,8 +107,13 @@ test('makes a code for a named device and counts it down', async ({ page }) => {
   ).toBeVisible()
   await expect(page.getByText('Codes expire after 10 minutes. Keep yours private.')).toBeVisible()
   await page.getByLabel('Device name').fill('Kitchen tablet')
+  // The card's live region is there, empty, before the code arrives, and the code goes into that same element.
+  const card = page.locator('.pair-panel [aria-live="polite"]')
+  await expect(card).toHaveText('')
+  await card.evaluate((el) => el.setAttribute('data-first', 'true'))
   await page.getByRole('button', { name: 'Generate pairing code' }).click()
-  await expect(page.getByText('012 345')).toBeVisible()
+  await expect(card).toContainText('012 345')
+  await expect(card).toHaveAttribute('data-first', 'true')
   await expect(page.getByText('Expires in 10 minutes.')).toBeVisible()
   await page.clock.fastForward('09:30')
   await expect(page.getByText('Expires in 1 minute.')).toBeVisible()
@@ -146,12 +155,12 @@ test('the banner from a failed days read clears when the days read works again',
   await page.goto('/parent/overview')
   await page.waitForLoadState('networkidle')
   await page.getByRole('link', { name: 'Streak' }).first().click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(filled(page, 'alert')).toBeVisible()
   failDays = false
   // The next visit to the Streak tab reads the days again.
   await page.getByRole('link', { name: 'Overview' }).first().click()
   await page.getByRole('link', { name: 'Streak' }).first().click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(filled(page, 'alert')).toHaveCount(0)
 })
 
 test('asks for a name before making a code', async ({ page }) => {
@@ -161,8 +170,13 @@ test('asks for a name before making a code', async ({ page }) => {
   await expect(page.getByText('No devices paired yet.')).toBeVisible()
   const message = page.getByText('Give the device a name of up to 40 characters.')
   const make = page.getByRole('button', { name: 'Generate pairing code' })
+  // The page's banner region is there, empty, before there is a message to put in it.
+  const banner = page.locator('main > [role="alert"]')
+  await expect(banner).toHaveText('')
+  await banner.evaluate((el) => el.setAttribute('data-first', 'true'))
   await make.click()
-  await expect(message).toBeVisible()
+  await expect(banner).toHaveText('Give the device a name of up to 40 characters.')
+  await expect(banner).toHaveAttribute('data-first', 'true')
   // A name of only spaces is as good as none.
   await page.getByLabel('Device name').fill('    ')
   await make.click()
@@ -289,7 +303,7 @@ test('the Worker refusing (as on a preview) shows a message and never reloads', 
   let loads = 0
   page.on('load', () => loads++)
   await page.goto('/parent')
-  await expect(page.getByRole('alert')).toHaveText("We can't show your children right now.")
+  await expect(filled(page, 'alert')).toHaveText("We can't show your children right now.")
   // No screen, no forms: Try again is the one way on.
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Children' })).toHaveCount(0)
@@ -406,7 +420,7 @@ test('a bad_day on the summary read says something went wrong, not a streak prob
     return route.fulfill({ json: readViews(path, []) })
   })
   await page.goto('/parent/overview')
-  await expect(page.getByRole('alert')).toHaveText('Something went wrong on our side. Try again in a minute.')
+  await expect(filled(page, 'alert')).toHaveText('Something went wrong on our side. Try again in a minute.')
 })
 
 test('the refusal line shows even when her numbers cannot be read again', async ({ page }) => {
@@ -425,7 +439,7 @@ test('the refusal line shows even when her numbers cannot be read again', async 
   await page.getByLabel('Reason · required').fill('Too many')
   await page.getByRole('button', { name: /^Review/ }).click()
   await page.getByRole('button', { name: 'Confirm' }).click()
-  const alerts = page.getByRole('alert')
+  const alerts = filled(page, 'alert')
   await expect(alerts.filter({ hasText: 'She has 41 Macaronis' })).toBeVisible()
   // The failed re-read is a bad_day: it says something went wrong, not a streak problem.
   await expect(
@@ -444,7 +458,7 @@ test('after the one reload, a sign-in that still fails says so instead of going 
     route.fulfill({ status: 200, contentType: 'text/html', body: '<html>Sign in</html>' }),
   )
   await page.goto('/parent')
-  await expect(page.getByRole('alert')).toHaveText(
+  await expect(filled(page, 'alert')).toHaveText(
     'Your sign-in has run out. Reload the page to sign in again.',
   )
 })
@@ -464,14 +478,14 @@ test('a Cloudflare error page says try again, without reloading', async ({ page 
   let loads = 0
   page.on('load', () => loads++)
   await page.goto('/parent')
-  await expect(page.getByRole('alert')).toHaveText("We can't show your children right now.")
+  await expect(filled(page, 'alert')).toHaveText("We can't show your children right now.")
   expect(loads).toBe(1)
 })
 
 test('with no connection, offers Try again', async ({ page }) => {
   await page.route('/api/parent/**', (route) => route.abort('internetdisconnected'))
   await page.goto('/parent')
-  await expect(page.getByRole('alert')).toHaveText("We can't show your children right now.")
+  await expect(filled(page, 'alert')).toHaveText("We can't show your children right now.")
 })
 
 test('when the numbers and lists fail to load, each block says so instead of showing a dash', async ({
@@ -483,7 +497,7 @@ test('when the numbers and lists fail to load, each block says so instead of sho
     return route.fulfill({ status: 500, json: { error: 'server' } })
   })
   await page.goto('/parent/overview')
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(filled(page, 'alert')).toBeVisible()
   const overview = page.locator('.overview')
   await expect(overview.locator('.overview-stat-value').first()).toHaveText('Not available right now.')
   await expect(overview.getByText('—')).toHaveCount(0)
@@ -497,7 +511,7 @@ test('when only the devices read fails, the numbers that loaded keep their value
     return route.fulfill({ json: readViews(path, []) })
   })
   await page.goto('/parent/overview')
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(filled(page, 'alert')).toBeVisible()
   const stats = page.locator('.overview .overview-stat-value')
   // The balance and streak arrived before the devices read failed, so they stay.
   await expect(stats.first()).not.toHaveText('Not available right now.')
@@ -524,12 +538,12 @@ test('a later success clears an earlier message', async ({ page }) => {
     })
   })
   await page.goto('/parent/devices')
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(filled(page, 'alert')).toBeVisible()
   fail = false
   await page.getByLabel('Device name').fill('Kitchen tablet')
   await page.getByRole('button', { name: 'Generate pairing code' }).click()
   await expect(page.getByText('111 222')).toBeVisible()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(filled(page, 'alert')).toHaveCount(0)
 })
 
 test('Generate pairing code waits for its answer before taking another click', async ({ page }) => {
@@ -618,8 +632,12 @@ test('sets her streak: boxes start with her numbers, Review then Confirm saves o
   await expect(page.getByLabel('Corrected streak length')).toBeDisabled()
   await expect(page.getByLabel('Last counted day')).toBeDisabled()
   expect(posts).toEqual([])
+  // The status region is there, empty, before the save.
+  await expect(page.getByRole('status')).toHaveText('')
+  await page.getByRole('status').evaluate((el) => el.setAttribute('data-first', 'true'))
   await confirm(page).click()
-  await expect(page.getByRole('status')).toHaveText('Streak saved.')
+  await expect(filled(page, 'status')).toHaveText('Streak saved.')
+  await expect(filled(page, 'status')).toHaveAttribute('data-first', 'true')
   expect(posts).toEqual([{ streak: 7, lastDay: '2026-10-16' }])
   // The tabs share one set of numbers: Overview shows the new streak without another read.
   await page.getByRole('link', { name: 'Overview' }).click()
@@ -649,7 +667,7 @@ test('an empty day with streak 0 is sent as null', async ({ page }) => {
   await expect(page.getByText('Preview: no counted days · 3 → 0 days')).toBeVisible()
   await review(page).click()
   await confirm(page).click()
-  await expect(page.getByRole('status')).toHaveText('Streak saved.')
+  await expect(filled(page, 'status')).toHaveText('Streak saved.')
   expect(posts).toEqual([{ streak: 0, lastDay: null }])
 })
 
@@ -661,11 +679,11 @@ test('refuses an obviously bad streak at Review, before sending anything', async
   await expect(page.getByLabel('Corrected streak length')).toHaveValue('3')
   await page.getByLabel('Corrected streak length').fill('3651')
   await review(page).click()
-  await expect(page.getByRole('alert')).toHaveText(problem)
+  await expect(filled(page, 'alert')).toHaveText(problem)
   await page.getByLabel('Corrected streak length').fill('3')
   await page.getByLabel('Last counted day').fill('')
   await review(page).click()
-  await expect(page.getByRole('alert')).toHaveText(problem)
+  await expect(filled(page, 'alert')).toHaveText(problem)
   await expect(confirm(page)).toHaveCount(0)
   expect(posts).toEqual([])
 })
@@ -676,11 +694,11 @@ test('a Worker 400 or 503 shows its plain message', async ({ page }) => {
   await page.goto('/parent/streak')
   await review(page).click()
   await confirm(page).click()
-  await expect(page.getByRole('alert')).toContainText('Type a streak from 0 to 3,650')
+  await expect(filled(page, 'alert')).toContainText('Type a streak from 0 to 3,650')
   reply = { status: 503, json: { error: 'busy' } }
   await review(page).click()
   await confirm(page).click()
-  await expect(page.getByRole('alert')).toHaveText('Her numbers changed while saving. Try again.')
+  await expect(filled(page, 'alert')).toHaveText('Her numbers changed while saving. Try again.')
   await expect(page.getByText('Streak saved.')).toHaveCount(0)
 })
 
@@ -691,7 +709,7 @@ test('a failed Confirm returns to the form with the typed values and no saved li
   await page.getByLabel('Corrected streak length').fill('9')
   await review(page).click()
   await confirm(page).click()
-  await expect(page.getByRole('alert')).toHaveText('Her numbers changed while saving. Try again.')
+  await expect(filled(page, 'alert')).toHaveText('Her numbers changed while saving. Try again.')
   await expect(review(page)).toBeVisible()
   await expect(page.getByLabel('Corrected streak length')).toHaveValue('9')
   await expect(page.getByLabel('Last counted day')).toHaveValue('2026-10-16')
@@ -838,7 +856,7 @@ test('a refusal at Confirm shows her balance and keeps the numbers', async ({ pa
   await page.getByRole('button', { name: /^Review/ }).click()
   await page.getByRole('button', { name: 'Confirm' }).click()
   // The line says the balance the 409 carries (3), not the summary's (41).
-  await expect(page.getByRole('alert')).toHaveText(
+  await expect(filled(page, 'alert')).toHaveText(
     "She has 3 Macaronis, so you can't remove more than that. Her balance can't go below 0.",
   )
   await expect(page.getByLabel('Macaronis to remove')).toHaveValue('5')
@@ -874,7 +892,7 @@ test('a busy answer at Confirm says to try again and keeps the numbers', async (
   await page.getByLabel('Reason · required').fill('Extra reading')
   await page.getByRole('button', { name: /^Review/ }).click()
   await page.getByRole('button', { name: 'Confirm' }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(filled(page, 'alert')).toBeVisible()
   await expect(page.getByLabel('Macaronis to add')).toHaveValue('5')
   await expect(page.getByLabel('Macaronis to add')).toBeEnabled()
   await expect(page.getByLabel('Reason · required')).toHaveValue('Extra reading')

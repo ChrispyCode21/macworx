@@ -6,6 +6,7 @@ import { personalBestStreak } from '../../parent/placeholders'
 import { formatRange, monthName, previewText, streakRange, weekStrip } from '../../parent/streakDays'
 import { streakFields } from '../../parent/streakForm'
 import { HeroLine, HeroNumber, HeroPanel, HeroRow, HeroUnit } from '../../ui/HeroPanel'
+import { LiveRegion } from '../../ui/LiveRegion'
 import { ReviewStep } from '../../ui/ReviewStep'
 import { Safeguard } from '../../ui/Safeguard'
 import { formatCalendarDay, formatNumber } from '../../ui/format'
@@ -126,16 +127,16 @@ export function StreakScreen({ summary, days, problem, today, form, pending }: P
               </>
             )}
           </ReviewStep>
-          {form.saved && (
-            <Safeguard tone="info" icon={<CheckIcon size={17} />} role="status">
-              {COPY.parentStreakSaved}
-            </Safeguard>
-          )}
-          {form.problem && (
-            <Safeguard tone="warn" role="alert">
-              {form.problem}
-            </Safeguard>
-          )}
+          <LiveRegion role="status">
+            {form.saved ? (
+              <Safeguard tone="info" icon={<CheckIcon size={17} />}>
+                {COPY.parentStreakSaved}
+              </Safeguard>
+            ) : null}
+          </LiveRegion>
+          <LiveRegion role="alert">
+            {form.problem ? <Safeguard tone="warn">{form.problem}</Safeguard> : null}
+          </LiveRegion>
           <p className="parent-note">{COPY.parentStreakFoot}</p>
         </Panel>
       </div>

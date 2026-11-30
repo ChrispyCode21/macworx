@@ -6,6 +6,7 @@ import { LIST_LIMIT, MAX_NOTE } from '../../parent/api'
 import type { Device, LogEntry, Summary } from '../../parent/api'
 import { CheckIcon, CoinsIcon, FlameIcon, HistoryIcon, ScanLineIcon, UnlinkIcon } from '../../parent/icons'
 import { HeroLine, HeroNumber, HeroPanel, HeroRow, HeroUnit } from '../../ui/HeroPanel'
+import { LiveRegion } from '../../ui/LiveRegion'
 import { ReviewStep } from '../../ui/ReviewStep'
 import { Safeguard } from '../../ui/Safeguard'
 import { formatMoment, formatNumber } from '../../ui/format'
@@ -120,16 +121,12 @@ export function PointsScreen({ summary, log, devices, adjust, unavailable, pendi
               </p>
             )}
           </ReviewStep>
-          {a.notice && (
-            <Safeguard tone="info" role="status">
-              {a.notice}
-            </Safeguard>
-          )}
-          {a.problem && (
-            <Safeguard tone="warn" role="alert">
-              {a.problem}
-            </Safeguard>
-          )}
+          <LiveRegion role="status">
+            {a.notice ? <Safeguard tone="info">{a.notice}</Safeguard> : null}
+          </LiveRegion>
+          <LiveRegion role="alert">
+            {a.problem ? <Safeguard tone="warn">{a.problem}</Safeguard> : null}
+          </LiveRegion>
           <p className="parent-note">{COPY.parentAdjustFootnote}</p>
         </Panel>
       </div>

@@ -149,15 +149,24 @@ describe('PointsScreen Review step', () => {
     const problem = "She has 40 Macaronis, so you can't remove more than that. Her balance can't go below 0."
     const html = render(adjustState({ removing: true, amountText: '41', note: 'x', problem }))
     expect(html.split(line).length - 1).toBe(1)
-    expect(html).toContain('role="alert"')
+    expect(html).toMatch(/role="alert"><p class="safeguard safeguard-warn">/)
+  })
+
+  it('keeps both announcement regions on the page, empty, before there is anything to say', () => {
+    const html = render(adjustState())
+    expect(html).toContain('<div class="live-region" role="status"></div>')
+    expect(html).toContain('<div class="live-region" role="alert"></div>')
   })
 
   it('shows the saved notice and the refusal as separate lines', () => {
+    // The text sits inside the matching region, not merely somewhere after it.
+    const inside = (role: string, text: string) =>
+      new RegExp(`role="${role}"><p[^>]*><svg.*?</svg><span>${text}</span></p></div>`)
     expect(render(adjustState({ notice: 'Saved. Her balance is now 60.' }))).toMatch(
-      /role="status"[\s\S]*Saved\. Her balance is now 60\./,
+      inside('status', 'Saved\\. Her balance is now 60\\.'),
     )
     expect(render(adjustState({ problem: 'That did not save.' }))).toMatch(
-      /role="alert"[\s\S]*That did not save\./,
+      inside('alert', 'That did not save\\.'),
     )
   })
 })

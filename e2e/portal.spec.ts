@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // The parent portal's shell (SPEC §5.3): six tabs at their own addresses, the phone and wide layouts, and the
 // child switcher. /api/parent is answered by the test. The 820 and 1180 projects are wide; the phone projects
@@ -20,11 +20,15 @@ const TABS = [
 
 const READS = ['summary', 'results', 'devices', 'log']
 
+/** The alert or status lines that hold a message: the regions stay mounted, empty, the rest of the time. */
+const filled = (scope: Page | Locator, role: 'alert' | 'status') =>
+  scope.getByRole(role).filter({ hasText: /\S/ })
+
 /** Answers every read; `calls` holds each one as `/api/parent/summary?child=1`. */
 async function portalApi(page: Page, replies: Record<string, unknown> = {}) {
   const calls: string[] = []
   const list = children.map((c) => ({ ...c }))
-  const filled = (name: string) =>
+  const initialsFor = (name: string) =>
     name
       .trim()
       .split(/\s+/)
@@ -40,14 +44,14 @@ async function portalApi(page: Page, replies: Record<string, unknown> = {}) {
         id: list.length + 1,
         name: body.name,
         grade: body.grade ?? '',
-        initials: body.initials || filled(body.name),
+        initials: body.initials || initialsFor(body.name),
       }
       list.push(child)
       return route.fulfill({ status: 201, json: child })
     }
     if (route.request().method() === 'PATCH') {
       const child = list.find((c) => `/api/parent/children/${c.id}` === url.pathname)!
-      Object.assign(child, { ...body, initials: body.initials || filled(body.name) })
+      Object.assign(child, { ...body, initials: body.initials || initialsFor(body.name) })
       return route.fulfill({ json: child })
     }
     const answers: Record<string, unknown> = {
@@ -286,7 +290,7 @@ test("when the children can't be listed, Try again lists them and the remembered
     return route.fulfill({ status: 503, json: { error: 'server' } })
   })
   await page.goto('/parent/overview')
-  await expect(page.getByRole('alert')).toHaveText("We can't show your children right now.")
+  await expect(filled(page, 'alert')).toHaveText("We can't show your children right now.")
   // No forms, no switcher and no reads for a child.
   await expect(panel(page)).toHaveCount(0)
   await expect(page.locator('.portal-switcher')).toHaveCount(0)
@@ -296,6 +300,34 @@ test("when the children can't be listed, Try again lists them and the remembered
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await expect.poll(() => reads(calls, 'summary').length).toBe(1)
   expect(reads(calls, 'summary')).toEqual(['/api/parent/summary?child=2'])
+})
+
+test("the gate's alert is in the page, empty, before its message and when the children list", async ({
+  page,
+}) => {
+  await portalApi(page)
+  let answer: () => void = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  let first = true
+  await page.route('/api/parent/children', async (route) => {
+    if (!first) return route.fallback()
+    first = false
+    await held
+    return route.fulfill({ status: 503, json: { error: 'server' } })
+  })
+  await page.goto('/parent/overview')
+  // The gate's is the one alert paragraph; the other regions are divs.
+  const gate = page.locator('main p[role="alert"]')
+  await expect(gate).toHaveText('')
+  await gate.evaluate((el) => el.setAttribute('data-first', 'true'))
+  answer()
+  await expect(gate).toHaveText("We can't show your children right now.")
+  await expect(gate).toHaveAttribute('data-first', 'true')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText("Ada's overview")).toBeVisible()
+  await expect(gate).toHaveText('')
+  await expect(gate).toHaveAttribute('data-first', 'true')
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
 })
 
 test('a household with no children shows "No children yet." and only the Add form, on every tab', async ({
@@ -324,7 +356,7 @@ test('a household with no children shows "No children yet." and only the Add for
   await page.goto('/parent/overview')
   await panel(page).getByLabel('Name', { exact: true }).fill('Ada')
   await panel(page).getByRole('button', { name: 'Save' }).click()
-  await expect(panel(page).getByRole('status')).toHaveText('Added Ada.')
+  await expect(filled(panel(page), 'status')).toHaveText('Added Ada.')
   await expect(page.getByText('No children yet.')).toHaveCount(0)
   await expect(page.locator('.portal-switcher > button')).toContainText('Ada')
 })
@@ -398,11 +430,13 @@ test('choosing a child returns focus to the switcher, and a tab change closes th
 })
 
 test('an Access reload on the first children call never flashes the sign-in alert', async ({ page }) => {
-  // Records whether an alert ever shows, on any load of the page.
+  // Records whether an alert ever holds a message, on any load of the page. The empty regions don't count.
+  // React's first fill adds a text node, so childList is needed as well as characterData.
   await page.addInitScript(() => {
     new MutationObserver(() => {
-      if (document.querySelector('[role="alert"]')) sessionStorage.setItem('test.alertSeen', '1')
-    }).observe(document, { childList: true, subtree: true })
+      const alerts = [...document.querySelectorAll('[role="alert"]')]
+      if (alerts.some((a) => /\S/.test(a.textContent ?? ''))) sessionStorage.setItem('test.alertSeen', '1')
+    }).observe(document, { childList: true, subtree: true, characterData: true })
   })
   const calls = await portalApi(page)
   let first = true
@@ -430,7 +464,7 @@ test('a signed-out Worker shows the sign-in message on every tab, with no forms 
   )
   for (const tab of TABS) {
     await page.goto(`/parent/${tab.path}`)
-    await expect(page.getByRole('alert')).toHaveText(
+    await expect(filled(page, 'alert')).toHaveText(
       'Your sign-in has run out. Reload the page to sign in again.',
     )
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(tab.label)
@@ -475,7 +509,7 @@ test('"Add a child" opens Overview in Add mode with Name focused, and adding sel
 
   await expect(page.getByText("Mary Jane's overview")).toBeVisible()
   await expect(page.locator('.portal-switcher > button')).toContainText('Mary Jane')
-  await expect(panel(page).getByRole('status')).toHaveText('Added Mary Jane.')
+  await expect(filled(panel(page), 'status')).toHaveText('Added Mary Jane.')
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await expect.poll(() => reads(calls, 'log').length).toBe(1)
   expect(reads(calls, 'summary')).toEqual(['/api/parent/summary?child=3'])
@@ -508,7 +542,7 @@ test('Rename on a row opens Overview in Rename mode for that child; the initials
   const save = panel(page).getByRole('button', { name: 'Save' })
   await save.focus()
   await page.keyboard.press('Enter')
-  await expect(panel(page).getByRole('status')).toHaveText('Saved. Zed Yu is up to date.')
+  await expect(filled(panel(page), 'status')).toHaveText('Saved. Zed Yu is up to date.')
   await expect(page.locator('.portal-switcher > button')).toContainText('Zed Yu')
   await expect(save).toBeFocused()
   await expect(page.locator('.portal-switcher > button')).not.toBeFocused()
@@ -533,7 +567,7 @@ test('a rename that fails leaves focus on Save', async ({ page }) => {
   const save = panel(page).getByRole('button', { name: 'Save' })
   await save.focus()
   await page.keyboard.press('Enter')
-  await expect(panel(page).getByRole('alert')).toBeVisible()
+  await expect(filled(panel(page), 'alert')).toBeVisible()
   await expect(save).toBeFocused()
   await expect(page.locator('.portal-switcher > button')).not.toBeFocused()
 })
@@ -559,6 +593,8 @@ test('a name over 20 characters can be saved and says why it is not', async ({ p
   await panel(page).getByLabel('Name', { exact: true }).fill('A'.repeat(21))
   await expect(panel(page).getByRole('button', { name: 'Save' })).toBeEnabled()
   calls.length = 0
+  // The panel's alert region is there, empty, before the refusal.
+  await expect(panel(page).getByRole('alert')).toHaveText('')
   await panel(page).getByRole('button', { name: 'Save' }).click()
   await expect(panel(page).getByRole('alert')).toHaveText('Give the name 1 to 20 characters.')
   expect(calls.filter((c) => c.startsWith('POST'))).toEqual([])
@@ -571,7 +607,7 @@ test('a grade over 5 characters says why it is not saved, and sends nothing', as
   await panel(page).getByLabel('Grade (optional)').fill('Sixth!')
   calls.length = 0
   await panel(page).getByRole('button', { name: 'Save' }).click()
-  await expect(panel(page).getByRole('alert')).toHaveText('Keep the grade to 5 characters or fewer.')
+  await expect(filled(panel(page), 'alert')).toHaveText('Keep the grade to 5 characters or fewer.')
   expect(calls.filter((c) => c.startsWith('POST'))).toEqual([])
 })
 
@@ -608,7 +644,7 @@ test('a rename that finishes after a child switch leaves the switched-to child s
   calls.length = 0
   release()
 
-  await expect(panel(page).getByRole('status')).toHaveText('Saved. Ada Q is up to date.')
+  await expect(filled(panel(page), 'status')).toHaveText('Saved. Ada Q is up to date.')
   await expect(page.locator('.portal-switcher > button')).toContainText('Bo')
   await expect(page.getByText("Bo's overview")).toBeVisible()
   await expect.poll(() => reads(calls, 'summary').length).toBe(1)
