@@ -7,9 +7,12 @@
 // - shared UI: <Button> from src/ui/ instead of a raw <button>, and number formatting only in
 //   src/ui/format.ts; on-screen text only in src/copy.ts; colors only as tokens in src/index.css; in
 //   src/screens/parent/, status and alert lines only inside <LiveRegion> from src/ui/.
+// - no literal invisible (default-ignorable) or bidi characters in src/, worker/, e2e/, scripts/ or
+//   migrations/, comments and tests included: write them as \u escapes.
 //
 // A line can opt out with a comment containing `conventions-ignore` and a reason, e.g.
 //   {/* conventions-ignore: "Great Wall" is a place name, not a grade */}
+// except from the invisible and bidi character rule, which has no opt-out.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -143,6 +146,23 @@ for (const f of source.filter((f) => f !== join('src', 'engine', 'config.ts'))) 
 for (const f of source) check(f, wordingRules)
 for (const f of tests) check(f, testRules)
 
+// Characters no editor shows (Trojan Source and stray zero-widths). Not through check(): comments
+// count too, there is no opt-out, and the line is never echoed, so they stay out of CI logs.
+const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}]/gu
+const textFile = /\.(tsx?|mjs|js|css|sql|json|txt)$/
+for (const f of ['src', 'worker', 'e2e', 'scripts', 'migrations'].flatMap((d) => files(d, textFile))) {
+  readFileSync(f, 'utf8')
+    .split('\n')
+    .forEach((line, i) => {
+      for (const m of line.matchAll(HIDDEN)) {
+        const code = m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
+        problems.push(
+          `${shown(f)}:${i + 1}  Invisible or bidi character U+${code} at column ${m.index + 1}: write it as a \\u escape.`,
+        )
+      }
+    })
+}
+
 // The Playwright job runs in Microsoft's image, whose tag must match the installed Playwright exactly.
 const playwrightVersion = JSON.parse(readFileSync('package.json', 'utf8')).devDependencies['@playwright/test']
 const lockedVersion = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages[
@@ -161,4 +181,4 @@ if (problems.length > 0) {
   console.error(`Convention problems (CLAUDE.md, "Architecture rules"):\n\n${problems.join('\n\n')}`)
   process.exit(1)
 }
-console.log('Engine, grade labels, wording and tests follow the conventions.')
+console.log('Engine, grade labels, wording, tests and characters follow the conventions.')
