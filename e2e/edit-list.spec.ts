@@ -94,8 +94,11 @@ test('the dialog lists the words, searches them, edits one and shows a clash in 
   // A word the Worker says is already there.
   await dialog.getByRole('button', { name: 'Edit favourite' }).click()
   await dialog.getByLabel('Word', { exact: true }).fill('Friend')
+  // The row's alert region is there, empty, before the refusal.
+  const problem = dialog.locator('.edit-list-form').getByRole('alert')
+  await expect(problem).toHaveText('')
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(dialog.getByText('That word is already in the list.')).toBeVisible()
+  await expect(problem).toHaveText('That word is already in the list.')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog.getByRole('button', { name: 'Edit favourite' })).toBeVisible()
 })
@@ -123,6 +126,24 @@ test('the [x] asks first: Keep leaves the word, Delete removes it, and Escape cl
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(open).toBeFocused()
+})
+
+test("a delete that does not save is said in the list's alert region, which was there before", async ({
+  page,
+}) => {
+  await api(page, list())
+  await page.route('/api/parent/words/1', (route) =>
+    route.fulfill({ status: 500, json: { error: 'server' } }),
+  )
+  await page.goto('/parent/content')
+  await page.getByRole('button', { name: 'Edit list' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Edit list' })
+  await expect(dialog.locator('.edit-list-word')).toHaveCount(3)
+  const note = dialog.locator('.edit-list > [role="alert"]')
+  await expect(note).toHaveText('')
+  await dialog.getByRole('button', { name: 'Delete because' }).click()
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(note).toHaveText('Something went wrong on our side. Try again in a minute.')
 })
 
 test('with no words it says so, and when the list cannot be read it says it is not available', async ({
