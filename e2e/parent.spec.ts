@@ -649,6 +649,19 @@ test('a first visit to the Streak tab after midnight reads and shows the new day
   expect(calls.filter((call) => call === 'GET /api/parent/summary')).toHaveLength(1)
 })
 
+test('while the days are missing, the Streak screen uses the day the numbers were read', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 9, 31, 23, 59) })
+  await parentApi(page, [], undefined, { '/api/parent/summary': { ...summary, lastDay: '2026-10-31' } })
+  await page.route('/api/parent/days?*', (route) => route.fulfill({ status: 503, json: { error: 'busy' } }))
+  await page.goto('/parent/overview')
+  await expect(page.locator('.overview-stats').getByText('3 days')).toBeVisible()
+  await page.clock.fastForward('02:00')
+  await page.getByRole('link', { name: 'Streak' }).first().click()
+  await expect(page.locator('.streak-week').getByText('Not available right now.')).toBeVisible()
+  await expect(page.locator('.streak-week').getByText('October')).toBeVisible()
+  await expect(page.getByText('Today ✓')).toBeVisible()
+})
+
 /** Saves `lastDay` as the last counted day through the streak form. */
 async function saveLastDay(page: Page, lastDay: string) {
   await page.getByLabel('Last counted day').fill(lastDay)
