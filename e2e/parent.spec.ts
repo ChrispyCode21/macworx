@@ -616,6 +616,39 @@ test('the streak screen shows her streak, a strip of the last 7 days and a sampl
   await expect(page.getByText('Today ✓')).toHaveCount(0)
 })
 
+test('a streak screen left open past midnight stays on the day it read', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 9, 31, 23, 59) })
+  await parentApi(page, [], undefined, { '/api/parent/summary': { ...summary, lastDay: '2026-10-31' } })
+  await page.goto('/parent/streak')
+  const today = page.locator('.streak-tile-today')
+  await expect(today).toHaveText('31')
+  await expect(page.getByText('Today ✓')).toBeVisible()
+  await page.clock.fastForward('02:00')
+  // Typing renders the screen again, now that the device's day is Nov 1.
+  await page.getByLabel('Corrected streak length').fill('4')
+  await expect(page.getByText(/^Preview:.*3 → 4 days$/)).toBeVisible()
+  await expect(today).toHaveText('31')
+  await expect(page.locator('.streak-week').getByText('October')).toBeVisible()
+  await expect(page.getByText('Today ✓')).toBeVisible()
+})
+
+test('a first visit to the Streak tab after midnight reads and shows the new day', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 9, 17, 23, 59) })
+  const calls = await parentApi(page, [], undefined, {
+    '/api/parent/summary': { ...summary, lastDay: '2026-10-17' },
+  })
+  await page.goto('/parent/overview')
+  await expect(page.locator('.overview-stats').getByText('3 days')).toBeVisible()
+  await page.clock.fastForward('02:00')
+  const daysRead = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/parent/days')
+  await page.getByRole('link', { name: 'Streak' }).first().click()
+  expect(new URL((await daysRead).url()).searchParams.get('today')).toBe('2026-10-18')
+  await expect(page.locator('.streak-tile-today')).toHaveText('18')
+  await expect(page.getByText('Today ✓')).toHaveCount(0)
+  // The numbers are not read again.
+  expect(calls.filter((call) => call === 'GET /api/parent/summary')).toHaveLength(1)
+})
+
 test('sets her streak: boxes start with her numbers, Review then Confirm saves once', async ({ page }) => {
   const posts = await streakApi(page, (body) => ({
     status: 200,

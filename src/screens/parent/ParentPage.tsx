@@ -91,7 +91,8 @@ export function ParentPage({
     setProblem((now) => (now === old ? null : now))
   }
   const [making, setMaking] = useState(false)
-  const [days, setDays] = useState<string[] | null>(null)
+  // The last 7 days with the day they were read for; the Streak screen shows everything as of that day.
+  const [week, setWeek] = useState<{ day: string; days: string[] } | null>(null)
   // Kept apart from the page banner, which a later successful refresh clears.
   const [daysFailed, setDaysFailed] = useState(false)
   // The days read happens once per page, the first time the Streak tab shows.
@@ -153,7 +154,8 @@ export function ParentPage({
     if (tab !== 'streak' || daysAsked.current) return
     daysAsked.current = true
     void (async () => {
-      const result = await getDays()
+      const day = localDay()
+      const result = await getDays(day)
       if (!live.current) return
       if (!result.ok) {
         // The next visit to the Streak tab reads again.
@@ -162,7 +164,7 @@ export function ParentPage({
         return readSays(summaryFailure(result))
       }
       setDaysFailed(false)
-      setDays(result.body.days)
+      setWeek({ day, days: result.body.days })
       readClears()
     })()
   }, [tab])
@@ -246,9 +248,9 @@ export function ParentPage({
       {tab === 'streak' && (
         <StreakScreen
           summary={summary}
-          days={days}
+          days={week?.days ?? null}
           problem={readFailed || daysFailed}
-          today={localDay()}
+          today={week?.day ?? summaryAt.day}
           form={streakForm}
           pending={pending}
         />
