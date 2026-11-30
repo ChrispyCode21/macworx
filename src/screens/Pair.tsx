@@ -15,7 +15,7 @@ const MESSAGE: Record<Exclude<PairResult['kind'], 'paired'>, string> = {
   busy: COPY.pairBusy,
 }
 
-/** Pair this iPad (SPEC §5.4): the code from a parent, typed on the number pad. */
+/** Pair this device (SPEC §5.4): the code from a parent, typed on the number pad. */
 export function Pair({ onDone }: { onDone: () => void }) {
   const [typed, setTyped] = useState('')
   const [message, setMessage] = useState<string | null>(null)
@@ -29,7 +29,7 @@ export function Pair({ onDone }: { onDone: () => void }) {
     if (result.kind === 'paired' && setDeviceKey(result.key)) {
       setPaired(true)
     } else if (result.kind === 'paired') {
-      // Paired on the server but this iPad couldn't keep the key: the code is used, so ask for a new one.
+      // Paired on the server but this device couldn't keep the key: the code is used, so ask for a new one.
       setMessage(COPY.pairNotAccepted)
       setTyped('')
     } else {

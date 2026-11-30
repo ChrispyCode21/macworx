@@ -100,7 +100,7 @@ test('Home takes the Worker numbers when the connection comes back', async ({ pa
   await expect(numbers).toContainText('150')
 })
 
-test('Home shows no numbers on an iPad that is not paired', async ({ page }) => {
+test('Home shows no numbers on a device that is not paired', async ({ page }) => {
   await openApp(page, false)
   await expect(page.getByRole('button', { name: 'Start Math', exact: true })).toBeVisible()
   await expect(page.locator('.home-balance')).toHaveCount(0)
@@ -114,7 +114,7 @@ const PORTRAIT = { tag: '@portrait' }
 
 // Also the check that leaving with Done for now after the 20th answer counts as finishing (the other flows leave
 // with See how I did).
-test('a paired iPad that has never synced shows no numbers and no streak bonus', FULL, async ({ page }) => {
+test('a paired device that has never synced shows no numbers and no streak bonus', FULL, async ({ page }) => {
   test.setTimeout(90_000)
   await fastClock(page)
   await openApp(page, true, { 'macworx.seeds': [21] })
@@ -214,7 +214,7 @@ test('an assignment shows her balance and streak in the top bar, the title and t
   await noSidewaysScroll(page)
 })
 
-test('the top bar shows neither number on an iPad that is not paired', async ({ page }) => {
+test('the top bar shows neither number on a device that is not paired', async ({ page }) => {
   await openApp(page, false, { 'macworx.seeds': [31] })
   await startMath(page)
   await expect(page.locator('.practice-bar')).toContainText('macworx')

@@ -18,7 +18,7 @@ interface Props {
   onStart: () => void
   /** Spelling and Reading open their practice screens, on any iPad (SPEC §5.5). */
   onOpen: (subject: 'spelling' | 'reading') => void
-  /** Set only while this installed iPad isn't paired (SPEC §5.4). */
+  /** Set only while this device isn't paired and can pair: in the installed app, or on a PR preview (SPEC §5.4, §6.9). */
   onPair?: () => void
   /** Reading found no connection for her next story (SPEC §5.6 step 1). */
   readingOffline?: boolean
@@ -26,7 +26,7 @@ interface Props {
   spellingOffline?: boolean
   /** This iPad can't speak, so Spelling starts nothing (SPEC §5.7 step 2). */
   spellingSilent?: boolean
-  /** Her numbers; absent until a paired iPad has the Worker's state (SPEC §6.8). */
+  /** Her numbers; absent until a paired device has the Worker's state (SPEC §6.8). */
   numbers?: HomeNumbers
 }
 
