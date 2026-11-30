@@ -27,8 +27,18 @@ function files(dir, pattern) {
 
 const problems = []
 const shown = (file) => relative('.', file).replaceAll('\\', '/')
+// The script's own tests add and remove probe files while it runs: a file gone since it was listed breaks
+// no rule.
+function read(file) {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return ''
+    throw error
+  }
+}
 function check(file, rules) {
-  const lines = readFileSync(file, 'utf8').split('\n')
+  const lines = read(file).split('\n')
   lines.forEach((line, i) => {
     if (line.includes('conventions-ignore') || /^\s*(\/\/|\*|\/\*)/.test(line)) return
     for (const { test, message } of rules) {
@@ -151,7 +161,7 @@ for (const f of tests) check(f, testRules)
 const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}]/gu
 const textFile = /\.(tsx?|mjs|js|css|sql|json|txt)$/
 for (const f of ['src', 'worker', 'e2e', 'scripts', 'migrations'].flatMap((d) => files(d, textFile))) {
-  readFileSync(f, 'utf8')
+  read(f)
     .split('\n')
     .forEach((line, i) => {
       for (const m of line.matchAll(HIDDEN)) {
