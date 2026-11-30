@@ -649,6 +649,95 @@ test('a first visit to the Streak tab after midnight reads and shows the new day
   expect(calls.filter((call) => call === 'GET /api/parent/summary')).toHaveLength(1)
 })
 
+/** Saves `lastDay` as the last counted day through the streak form. */
+async function saveLastDay(page: Page, lastDay: string) {
+  await page.getByLabel('Last counted day').fill(lastDay)
+  await review(page).click()
+  await confirm(page).click()
+  await expect(filled(page, 'status')).toHaveText('Streak saved.')
+}
+
+/** The Streak screen shows everything as of Nov 1, with that day counted as today. */
+async function expectNovemberFirst(page: Page) {
+  await expect(page.locator('.streak-tile-today')).toHaveText('1')
+  await expect(page.locator('.streak-week').getByText('November')).toBeVisible()
+  await expect(page.getByText('Today ✓')).toBeVisible()
+}
+
+/** A page on the Streak tab's side of midnight: installed at Oct 31 23:59, with saves that stick. */
+async function streakBeforeMidnight(page: Page) {
+  await page.clock.install({ time: new Date(2026, 9, 31, 23, 59) })
+  await streakApi(page, (body) => ({ status: 200, json: { ...summary, ...(body as object) } }))
+}
+
+test('a save after midnight reads the days again and moves the Streak screen to the new day', async ({
+  page,
+}) => {
+  await streakBeforeMidnight(page)
+  const asked: (string | null)[] = []
+  page.on('request', (r) => {
+    const url = new URL(r.url())
+    if (url.pathname === '/api/parent/days') asked.push(url.searchParams.get('today'))
+  })
+  await page.goto('/parent/streak')
+  await expect(page.locator('.streak-tile-today')).toHaveText('31')
+  await page.clock.fastForward('02:00')
+  await saveLastDay(page, '2026-11-01')
+  await expectNovemberFirst(page)
+  expect(asked).toEqual(['2026-10-31', '2026-11-01'])
+})
+
+test('an older days read that answers late does not bring the old day back', async ({ page }) => {
+  await streakBeforeMidnight(page)
+  // Hold the first days read only; the later one answers at once.
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let reads = 0
+  await page.route('/api/parent/days?*', async (route) => {
+    if (++reads === 1) await held
+    await route.fallback()
+  })
+  await page.goto('/parent/streak')
+  await expect(page.getByLabel('Corrected streak length')).toHaveValue('3')
+  await page.clock.fastForward('02:00')
+  await saveLastDay(page, '2026-11-01')
+  await expectNovemberFirst(page)
+  const late = page.waitForResponse((r) => r.url().includes('today=2026-10-31') && r.url().includes('/days'))
+  release()
+  await (await late).finished()
+  // Typing renders the screen again, after the late answer has landed.
+  await page.getByLabel('Corrected streak length').fill('4')
+  await expect(page.getByText(/^Preview:.*3 → 4 days$/)).toBeVisible()
+  await expectNovemberFirst(page)
+})
+
+test('a days read that fails after a save on a new day keeps its message and drops the old days', async ({
+  page,
+}) => {
+  await streakBeforeMidnight(page)
+  let daysUp = true
+  await page.route('/api/parent/days?*', (route) =>
+    daysUp ? route.fallback() : route.fulfill({ status: 503, json: { error: 'busy' } }),
+  )
+  await page.goto('/parent/streak')
+  await expect(page.locator('.streak-tile')).toHaveCount(7)
+  await page.clock.fastForward('02:00')
+  daysUp = false
+  // The activity log is the last read of the refresh that follows the save.
+  const refreshed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/parent/log')
+  await saveLastDay(page, '2026-11-01')
+  await (await refreshed).finished()
+  await expect(page.locator('.streak-week').getByText('Not available right now.')).toBeVisible()
+  await expect(page.locator('.streak-week').getByText('November')).toBeVisible()
+  await expect(page.locator('main > [role="alert"]')).toHaveText(
+    'Her numbers changed while saving. Try again.',
+  )
+  daysUp = true
+  await page.getByRole('link', { name: 'Overview' }).click()
+  await page.getByRole('link', { name: 'Streak', exact: true }).click()
+  await expectNovemberFirst(page)
+})
+
 test('sets her streak: boxes start with her numbers, Review then Confirm saves once', async ({ page }) => {
   const posts = await streakApi(page, (body) => ({
     status: 200,

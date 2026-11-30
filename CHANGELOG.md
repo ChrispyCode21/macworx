@@ -25,7 +25,7 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ### Fixed
 
-- **The Streak screen at midnight (parents):** a page left open past midnight no longer shifts the last 7 days away from the days it read.
+- **The Streak screen at midnight (parents):** on a page left open past midnight, the last 7 days and "Today ✓" stay on the day they were read for, and a save on the new day moves them to it.
 - **Screen readers hear the portal's messages (parents):** the parent portal's saved and problem messages, the pairing code and "We can't show your children right now." now arrive in places that were already on the page, so a screen reader can announce them. Nothing looks different.
 - **A removal that is too big (parents):** the line saying her balance now comes with the refusal itself, so it shows even if the page can't read her numbers again.
 - **Home and the mix screen match the design pixel for pixel (children):** Home has the design's sizes, colors and weights: an 80 high bar, a 36 heading, a 760 and 330 wide pair of columns, 124 high subject cards, a 228 high progress card and the Macaronis mark in place of a coin. On the mix screen the line under the heading was 4 too close, the weights of its count, panel and earn chip were lost, and its grid card was 2 too tall and 2 too narrow; all now match. The design's palette is now one shared set of colors, so the practice screens and the parent portal take its slightly lighter yellows too; the portal keeps its text readable with a slightly darker link color and a lighter warm panel (docs/DESIGN.md §5.3).

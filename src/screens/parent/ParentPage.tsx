@@ -95,10 +95,33 @@ export function ParentPage({
   const [week, setWeek] = useState<{ day: string; days: string[] } | null>(null)
   // Kept apart from the page banner, which a later successful refresh clears.
   const [daysFailed, setDaysFailed] = useState(false)
-  // The days read happens once per page, the first time the Streak tab shows.
+  // The days are read the first time the Streak tab shows, and again when a refresh lands on a later day.
   const daysAsked = useRef(false)
+  // The day of the newest days read sent; null before the first one and after one fails.
+  const daysDay = useRef<string | null>(null)
   // False once the portal has replaced this page (another child was chosen): the reads in flight stop.
   const live = useRef(false)
+
+  // Reads the 7 days ending on `day`. Null when the answer is dropped: the page was replaced, or a later day
+  // was asked for meanwhile.
+  const readDays = async (day: string) => {
+    daysAsked.current = true
+    daysDay.current = day
+    const result = await getDays(day)
+    if (!live.current || daysDay.current !== day) return null
+    if (!result.ok) {
+      // The next visit to the Streak tab reads again; days read for an earlier day don't stay up.
+      daysAsked.current = false
+      daysDay.current = null
+      setWeek(null)
+      setDaysFailed(true)
+      readSays(summaryFailure(result))
+    } else {
+      setDaysFailed(false)
+      setWeek({ day, days: result.body.days })
+    }
+    return result
+  }
 
   // One call at a time, so a run-out Access sign-in reloads the page once, not once per call.
   const refresh = async () => {
@@ -119,6 +142,16 @@ export function ParentPage({
     if (!summaryResult.ok) return stop(summaryFailure(summaryResult))
     setSummary(summaryResult.body)
     setSummaryAt({ day, at: readAt })
+    // Days already asked for, for an earlier day, are read again so the Streak screen moves with the numbers.
+    let daysMissed = false
+    if (daysDay.current !== null && daysDay.current < day) {
+      const daysResult = await readDays(day)
+      if (!live.current) return
+      if (daysResult && !daysResult.ok) {
+        if (daysResult.error === 'reloading') return
+        daysMissed = true
+      }
+    }
     const resultsResult = await listResults()
     if (!live.current) return
     if (!resultsResult.ok) return stop(failure(resultsResult))
@@ -132,7 +165,8 @@ export function ParentPage({
     if (!logResult.ok) return stop(failure(logResult))
     setLog(logResult.body.entries)
     setReadFailed(false)
-    readClears()
+    // A days read that failed in this refresh keeps its message up.
+    if (!daysMissed) readClears()
   }
   const adjust = useAdjust({
     balance: summary?.balance ?? null,
@@ -149,23 +183,11 @@ export function ParentPage({
     }
   }, [])
 
-  // The last 7 days load when the Streak tab first shows, so no other tab makes the call.
+  // The last 7 days load when the Streak tab first shows; after that, refresh() reads them again on a later day.
   useEffect(() => {
     if (tab !== 'streak' || daysAsked.current) return
-    daysAsked.current = true
     void (async () => {
-      const day = localDay()
-      const result = await getDays(day)
-      if (!live.current) return
-      if (!result.ok) {
-        // The next visit to the Streak tab reads again.
-        daysAsked.current = false
-        setDaysFailed(true)
-        return readSays(summaryFailure(result))
-      }
-      setDaysFailed(false)
-      setWeek({ day, days: result.body.days })
-      readClears()
+      if ((await readDays(localDay()))?.ok) readClears()
     })()
   }, [tab])
 
