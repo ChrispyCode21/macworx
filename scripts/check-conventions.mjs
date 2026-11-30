@@ -157,7 +157,7 @@ for (const f of source) check(f, wordingRules)
 for (const f of tests) check(f, testRules)
 
 // Characters no editor shows (Trojan Source and stray zero-widths). Not through check(): comments
-// count too, there is no opt-out, and the line is never echoed, so they stay out of CI logs.
+// count too, there is no opt-out, and this rule prints only the code point and column, not the line.
 const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}]/gu
 const textFile = /\.(tsx?|mjs|js|css|sql|json|txt)$/
 for (const f of ['src', 'worker', 'e2e', 'scripts', 'migrations'].flatMap((d) => files(d, textFile))) {
