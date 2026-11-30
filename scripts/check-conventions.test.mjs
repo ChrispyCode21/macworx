@@ -66,6 +66,8 @@ describe('check-conventions: invisible and bidi characters', { timeout: SLOW }, 
   const srcProbe = 'src/zz-hidden-probe.ts'
   // In worker/test/, since worker/imports.test.ts reads every file directly in worker/.
   const workerProbe = 'worker/test/zz-hidden-probe.ts'
+  const bomProbe = 'scripts/zz-bom-probe.txt'
+  const byteOrderMark = String.fromCodePoint(0xfeff)
   // Built from code points, so this file holds none of them.
   const characters = [0x200b, 0x202e, 0x2066, 0x00ad].map((c) => String.fromCodePoint(c))
   const [zeroWidth, override, isolate, softHyphen] = characters
@@ -81,10 +83,12 @@ describe('check-conventions: invisible and bidi characters', { timeout: SLOW }, 
       ].join('\n'),
     )
     writeFileSync(workerProbe, `export const a = 'x${softHyphen}y'\n`)
+    writeFileSync(bomProbe, `${byteOrderMark}x\nx${byteOrderMark}y\n`)
   })
   afterAll(() => {
     rmSync(srcProbe, { force: true })
     rmSync(workerProbe, { force: true })
+    rmSync(bomProbe, { force: true })
   })
 
   it('rejects them in code, comments and ignored lines, but not written as escapes', () => {
@@ -100,5 +104,15 @@ describe('check-conventions: invisible and bidi characters', { timeout: SLOW }, 
       expect(out).toContain(`${place}  Invisible or bidi character U+${code} at column ${column}:`)
     expect(out).not.toContain(`${srcProbe}:4 `)
     for (const character of characters) expect(out).not.toContain(character)
+  })
+
+  it('asks for a leading byte-order mark to be saved away, not escaped', () => {
+    const r = spawnSync('node scripts/check-conventions.mjs', { shell: true, encoding: 'utf8' })
+    const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
+    expect(r.status, out).not.toBe(0)
+    expect(out).toContain(`${bomProbe}:1  File starts with a byte-order mark: save it as UTF-8 without BOM`)
+    expect(out).not.toContain(`${bomProbe}:1  Invisible`)
+    // Anywhere else it is a hidden character like the others.
+    expect(out).toContain(`${bomProbe}:2  Invisible or bidi character U+FEFF at column 2:`)
   })
 })

@@ -166,6 +166,10 @@ for (const f of ['src', 'worker', 'e2e', 'scripts', 'migrations'].flatMap((d) =>
     .forEach((line, i) => {
       for (const m of line.matchAll(HIDDEN)) {
         const code = m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
+        if (code === 'FEFF' && i === 0 && m.index === 0) {
+          problems.push(`${shown(f)}:1  File starts with a byte-order mark: save it as UTF-8 without BOM.`)
+          continue
+        }
         problems.push(
           `${shown(f)}:${i + 1}  Invisible or bidi character U+${code} at column ${m.index + 1}: write it as a \\u escape.`,
         )
