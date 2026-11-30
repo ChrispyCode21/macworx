@@ -224,7 +224,8 @@ export const getSummary = (today: string = localDay()) =>
   scoped<Summary>('/api/parent/summary', undefined, { today })
 
 /** The days among the seven ending today on which she finished an assignment (SPEC §8). */
-export const getDays = () => scoped<{ days: string[] }>('/api/parent/days', undefined, { today: localDay() })
+export const getDays = (today: string = localDay()) =>
+  scoped<{ days: string[] }>('/api/parent/days', undefined, { today })
 
 export const listResults = () => scoped<{ results: ResultRow[] }>('/api/parent/results')
 
