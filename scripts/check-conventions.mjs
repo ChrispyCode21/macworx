@@ -88,6 +88,11 @@ const reuseRules = [
     message: 'Use <Safeguard> from src/ui/Safeguard, not a hand-written .safeguard element.',
   },
   {
+    // The old name too: a leftover `device-sample` would be unstyled and unnoticed.
+    test: (l) => /["'`][^"'`]*(?<![\w-])(?:parent|device)-sample(?![\w-])/.test(l),
+    message: 'Use <SampleLabel> from src/ui/SampleLabel, not a hand-written .parent-sample element.',
+  },
+  {
     test: (l) => /\.(toLocaleString|toFixed)\(|\bIntl\./.test(l),
     message: 'Format numbers with src/ui/format.ts, not inline.',
   },
