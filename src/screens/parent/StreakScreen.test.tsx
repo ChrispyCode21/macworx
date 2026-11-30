@@ -102,11 +102,20 @@ describe('StreakScreen', () => {
     for (const tag of inputs) expect(tag).toContain('disabled')
   })
 
+  it('keeps both announcement regions on the page, empty, before there is anything to say', () => {
+    const html = render()
+    expect(html).toContain('<div class="live-region" role="status"></div>')
+    expect(html).toContain('<div class="live-region" role="alert"></div>')
+  })
+
   it('shows the saved notice and a problem as announcements', () => {
-    expect(render({ saved: true })).toMatch(/role="status"[^>]*>.*Streak saved\./)
+    // The text sits inside the matching region, not merely somewhere after it.
+    const inside = (role: string, text: string) =>
+      new RegExp(`role="${role}"><p[^>]*><svg.*?</svg><span>${text}</span></p></div>`)
+    expect(render({ saved: true })).toMatch(inside('status', 'Streak saved\\.'))
     // The saved notice keeps the check icon (docs/DESIGN.md §7), not the shield-check of a plain notice.
     expect(render({ saved: true })).toContain(renderToStaticMarkup(<CheckIcon size={17} />))
-    expect(render({ problem: 'That didn’t save.' })).toMatch(/role="alert"/)
+    expect(render({ problem: 'That didn’t save.' })).toMatch(inside('alert', 'That didn’t save\\.'))
   })
 
   it('disables the boxes and Review until her numbers arrive', () => {

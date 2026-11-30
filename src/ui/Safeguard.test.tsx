@@ -11,23 +11,6 @@ describe('Safeguard', () => {
     expect(html).not.toContain('role=')
   })
 
-  it('passes the role through', () => {
-    expect(
-      renderToStaticMarkup(
-        <Safeguard tone="warn" role="alert">
-          x
-        </Safeguard>,
-      ),
-    ).toContain('role="alert"')
-    expect(
-      renderToStaticMarkup(
-        <Safeguard tone="info" role="status">
-          x
-        </Safeguard>,
-      ),
-    ).toContain('role="status"')
-  })
-
   it('draws a different default icon for each tone, and the one a caller names', () => {
     const icon = (tone: 'info' | 'warn') =>
       renderToStaticMarkup(<Safeguard tone={tone}>x</Safeguard>).match(/<svg.*<\/svg>/)![0]
