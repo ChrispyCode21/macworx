@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 const probe = 'src/screens/parent/zz-safeguard-probe.tsx'
 const SLOW = 30_000
 
-describe('check-conventions: Safeguard', { timeout: SLOW }, () => {
+describe('check-conventions: Safeguard, SampleLabel and LiveRegion', { timeout: SLOW }, () => {
   beforeAll(() => {
     writeFileSync(
       probe,
