@@ -35,7 +35,7 @@ type Screen =
   | { name: 'assignment'; seed: number; mix: MixOf }
   | { name: 'result'; outcome: Outcome; mix?: MixOf; recorded?: true }
 
-/** A seed for an iPad that isn't paired: it practices and saves nothing (SPEC §6.8). */
+/** A seed for a device that isn't paired: it practices and saves nothing (SPEC §6.8). */
 function practiceSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]
 }
@@ -73,7 +73,7 @@ function ChildApp() {
   const shown = useRef(screen)
   shown.current = screen
 
-  // A paired iPad uses its stored seeds, topping up first when it has none (SPEC §6.8).
+  // A paired device uses its stored seeds, topping up first when it has none (SPEC §6.8).
   const start = async (mix: MixOf) => {
     if (starting.current) return
     starting.current = true
@@ -97,8 +97,8 @@ function ChildApp() {
       setScreen({ name: 'assignment', seed, mix })
     }
   }
-  // Subjects open their practice screens. On a paired iPad, Reading is a paid assignment: the Worker hands out the
-  // passage (SPEC §5.6). Without a connection nothing starts; an unpaired iPad, or no passages, gets the sample.
+  // Subjects open their practice screens. On a paired device, Reading is a paid assignment: the Worker hands out the
+  // passage (SPEC §5.6). Without a connection nothing starts; an unpaired device, or no passages, gets the sample.
   const open = async (subject: 'spelling' | 'reading') => {
     const sample = () => setScreen({ name: 'practice', subject, child: currentChild() })
     // Spelling is heard before it is typed, so an iPad that can't speak starts nothing, the sample included (SPEC §5.7 step 2).
