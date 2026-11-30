@@ -328,9 +328,13 @@ export function Portal() {
               onRenamed={onRenamed}
             />
           )}
-          {load.status === 'unavailable' && (
-            <ChildrenGate signedOut={load.signedOut} retrying={retrying} onRetry={retry} />
-          )}
+          {/* Always here, so its alert exists before there is anything to say. */}
+          <ChildrenGate
+            shown={load.status === 'unavailable'}
+            signedOut={load.status === 'unavailable' && load.signedOut}
+            retrying={retrying}
+            onRetry={retry}
+          />
         </main>
         {tab === 'overview' && (
           <p className="portal-note">
