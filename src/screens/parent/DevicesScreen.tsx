@@ -16,6 +16,7 @@ import { formatClock, formatCode, formatDay, isSameLocalDay } from '../../ui/for
 import { TextField } from '../../ui/TextField'
 import { SectionHeading } from '../../ui/SectionHeading'
 import { Panel } from '../../ui/Panel'
+import { SampleLabel } from '../../ui/SampleLabel'
 
 interface Props {
   /** Every device of the chosen child, unpaired ones too; null before they arrive. */
@@ -88,7 +89,7 @@ export function DevicesScreen({
                   <p className="device-name">{d.label}</p>
                   <p className="parent-note">{COPY.parentAddedOn(formatDay(d.createdAt))}</p>
                   <p className="parent-note">
-                    {deviceBrowserLine(d)} <span className="device-sample">{COPY.parentSample}</span>
+                    {deviceBrowserLine(d)} <SampleLabel />
                   </p>
                 </div>
                 <Button variant="bare" disabled aria-label={COPY.parentRenameDevice(d.label)}>
@@ -106,7 +107,7 @@ export function DevicesScreen({
                   >
                     {deviceStatus(d) === 'online' ? COPY.parentStatusOnline : COPY.parentStatusOffline}
                   </span>{' '}
-                  <span className="device-sample">{COPY.parentSample}</span>
+                  <SampleLabel />
                 </span>
                 <p className="parent-note">{syncedLine(d.lastResultAt, now)}</p>
               </div>
