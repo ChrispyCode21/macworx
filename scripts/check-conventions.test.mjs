@@ -1,6 +1,6 @@
 // Proves the Safeguard, SampleLabel and LiveRegion rules fire (src/ui/) and the invisible and bidi
-// character rule: drops probe files with offending lines into src/ and worker/, runs check-conventions
-// on them, and removes them again.
+// character rule: drops probe files with offending lines into src/, worker/, e2e/ and scripts/, runs
+// check-conventions on them, and removes them again.
 import { spawnSync } from 'node:child_process'
 import { rmSync, writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -66,11 +66,13 @@ describe('check-conventions: invisible and bidi characters', { timeout: SLOW }, 
   const srcProbe = 'src/zz-hidden-probe.ts'
   // In worker/test/, since worker/imports.test.ts reads every file directly in worker/.
   const workerProbe = 'worker/test/zz-hidden-probe.ts'
+  const jsonProbe = 'scripts/zz-hidden-probe.json'
+  const cssProbe = 'e2e/zz-hidden-probe.css'
   const bomProbe = 'scripts/zz-bom-probe.txt'
   const byteOrderMark = String.fromCodePoint(0xfeff)
   // Built from code points, so this file holds none of them.
-  const characters = [0x200b, 0x202e, 0x2066, 0x00ad].map((c) => String.fromCodePoint(c))
-  const [zeroWidth, override, isolate, softHyphen] = characters
+  const characters = [0x200b, 0x202e, 0x2066, 0x00ad, 0x200c, 0x2060].map((c) => String.fromCodePoint(c))
+  const [zeroWidth, override, isolate, softHyphen, nonJoiner, wordJoiner] = characters
   beforeAll(() => {
     writeFileSync(
       srcProbe,
@@ -83,11 +85,15 @@ describe('check-conventions: invisible and bidi characters', { timeout: SLOW }, 
       ].join('\n'),
     )
     writeFileSync(workerProbe, `export const a = 'x${softHyphen}y'\n`)
+    writeFileSync(jsonProbe, `"x${nonJoiner}y"\n`)
+    writeFileSync(cssProbe, `/* x${wordJoiner}y */\n`)
     writeFileSync(bomProbe, `${byteOrderMark}x\nx${byteOrderMark}y\n`)
   })
   afterAll(() => {
     rmSync(srcProbe, { force: true })
     rmSync(workerProbe, { force: true })
+    rmSync(jsonProbe, { force: true })
+    rmSync(cssProbe, { force: true })
     rmSync(bomProbe, { force: true })
   })
 
@@ -100,6 +106,8 @@ describe('check-conventions: invisible and bidi characters', { timeout: SLOW }, 
       [`${srcProbe}:2`, '202E', 5],
       [`${srcProbe}:3`, '2066', 20],
       [`${workerProbe}:1`, '00AD', 20],
+      [`${jsonProbe}:1`, '200C', 3],
+      [`${cssProbe}:1`, '2060', 5],
     ])
       expect(out).toContain(`${place}  Invisible or bidi character U+${code} at column ${column}:`)
     expect(out).not.toContain(`${srcProbe}:4 `)
