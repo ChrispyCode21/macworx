@@ -173,8 +173,10 @@ test('asks for a name before making a code', async ({ page }) => {
   // The page's banner region is there, empty, before there is a message to put in it.
   const banner = page.locator('main > [role="alert"]')
   await expect(banner).toHaveText('')
+  await banner.evaluate((el) => el.setAttribute('data-first', 'true'))
   await make.click()
   await expect(banner).toHaveText('Give the device a name of up to 40 characters.')
+  await expect(banner).toHaveAttribute('data-first', 'true')
   // A name of only spaces is as good as none.
   await page.getByLabel('Device name').fill('    ')
   await make.click()
@@ -632,8 +634,10 @@ test('sets her streak: boxes start with her numbers, Review then Confirm saves o
   expect(posts).toEqual([])
   // The status region is there, empty, before the save.
   await expect(page.getByRole('status')).toHaveText('')
+  await page.getByRole('status').evaluate((el) => el.setAttribute('data-first', 'true'))
   await confirm(page).click()
   await expect(filled(page, 'status')).toHaveText('Streak saved.')
+  await expect(filled(page, 'status')).toHaveAttribute('data-first', 'true')
   expect(posts).toEqual([{ streak: 7, lastDay: '2026-10-16' }])
   // The tabs share one set of numbers: Overview shows the new streak without another read.
   await page.getByRole('link', { name: 'Overview' }).click()

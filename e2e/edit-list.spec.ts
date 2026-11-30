@@ -141,9 +141,11 @@ test("a delete that does not save is said in the list's alert region, which was 
   await expect(dialog.locator('.edit-list-word')).toHaveCount(3)
   const note = dialog.locator('.edit-list > [role="alert"]')
   await expect(note).toHaveText('')
+  await note.evaluate((el) => el.setAttribute('data-first', 'true'))
   await dialog.getByRole('button', { name: 'Delete because' }).click()
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(note).toHaveText('Something went wrong on our side. Try again in a minute.')
+  await expect(note).toHaveAttribute('data-first', 'true')
 })
 
 test('with no words it says so, and when the list cannot be read it says it is not available', async ({
