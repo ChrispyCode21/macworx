@@ -266,6 +266,9 @@ Row, align center, gap 8 (wide 12, min-height 28 on wide only): section-title (f
 ### Chip
 Radius 100, padding 4 9 (wide 5 10), 11 px / 600. The classes are `.parent-chip` with `.parent-chip-soft` or `.parent-chip-warn` (and `.parent-chip-upper` for the PARENT SPACE chip); small muted text (footnotes, row meta) is `.parent-note`. Variants: `soft` (fill `--p-chip`, text `--p-accent-ink`): PARENT SPACE, Online, "{n} connected". `warn` (fill `--p-warn-soft`, text `--p-warn-ink`): Offline.
 
+### Sample label
+The visible "Sample" mark beside a value the app has no source for yet (SPEC §5.3, "Sample data"): 11 px / 600 italic, `--p-muted`, and `--p-hero-muted` on the Streak hero. Built as `src/ui/SampleLabel.tsx` (the class is `.parent-sample`); `check-conventions` fails on a hand-written one.
+
 ### Buttons (parent size)
 Height 48, radius 12, flex row centered, gap 8, 14 px / 600, no border, icon 18. Full width unless stated.
 
