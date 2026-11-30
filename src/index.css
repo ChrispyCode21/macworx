@@ -1230,8 +1230,9 @@ p {
   font-size: var(--text-12);
 }
 
-/* A status or alert region with no message yet (src/ui/LiveRegion): out of the flow, so it adds no gap, but
-   still in the accessibility tree. Never display: none, visibility: hidden or display: contents. */
+/* A status or alert region with no message yet (src/ui/LiveRegion, and the pairing code card's wrapper): out
+   of the flow, so it adds no gap, but still in the accessibility tree. Never display: none, visibility: hidden
+   or display: contents. */
 .live-region:empty {
   position: absolute;
 }
