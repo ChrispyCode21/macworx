@@ -5,7 +5,8 @@
 // - never-negative wording: no failure words in the app's strings or JSX text (src/).
 // - no skipped, todo or focused tests, so a test named with a SPEC §7 ID always runs.
 // - shared UI: <Button> from src/ui/ instead of a raw <button>, and number formatting only in
-//   src/ui/format.ts; on-screen text only in src/copy.ts; colors only as tokens in src/index.css.
+//   src/ui/format.ts; on-screen text only in src/copy.ts; colors only as tokens in src/index.css; in
+//   src/screens/parent/, status and alert lines only inside <LiveRegion> from src/ui/.
 //
 // A line can opt out with a comment containing `conventions-ignore` and a reason, e.g.
 //   {/* conventions-ignore: "Great Wall" is a place name, not a grade */}
@@ -92,6 +93,19 @@ const reuseRules = [
   },
 ]
 const inUi = (f) => f.startsWith(join('src', 'ui'))
+// A portal status or alert line goes inside <LiveRegion> (ARCHITECTURE.md, "UI"), whose own role prop is fine.
+const liveRules = [
+  {
+    // The closing quote keeps role="alertdialog" out.
+    test: (l) => /(?<!<LiveRegion )(?<![\w-])role=\{?["'`](status|alert)["'`]/.test(l),
+    message: 'Put a status or alert line inside <LiveRegion> from src/ui/LiveRegion, not on its own element.',
+  },
+  {
+    test: (l) => /["'`][^"'`]*(?<![\w-])live-region(?![\w-])/.test(l),
+    message: 'Use <LiveRegion> from src/ui/LiveRegion, not a hand-written .live-region element.',
+  },
+]
+const inParent = (f) => f.startsWith(join('src', 'screens', 'parent'))
 // Text she sees lives in src/copy.ts: no words written straight into JSX.
 const copyRules = [
   {
@@ -114,6 +128,7 @@ const cssRules = [
 ]
 
 for (const f of source.filter((f) => !inUi(f))) check(f, reuseRules)
+for (const f of source.filter(inParent)) check(f, liveRules)
 for (const f of source.filter((f) => f.endsWith('.tsx'))) check(f, copyRules)
 for (const f of files('src', /\.css$/)) check(f, cssRules)
 for (const f of source.filter((f) => inEngine(f) && f.endsWith('.tsx')))

@@ -24,7 +24,11 @@ export function ChildrenGate({ shown, signedOut, retrying, onRetry }: Props) {
       : COPY.parentChildrenUnavailable
   return (
     <Panel className={shown ? undefined : 'visually-hidden'}>
-      <p role="alert">{shown ? message : null}</p>
+      <p
+        role="alert" // conventions-ignore: mounted with the gate, which is out of sight until it has a message
+      >
+        {shown ? message : null}
+      </p>
       {shown && !signedOut && (
         <Button aria-disabled={retrying} onClick={onRetry}>
           {COPY.parentTryAgain}

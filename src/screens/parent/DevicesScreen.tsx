@@ -152,7 +152,10 @@ export function DevicesScreen({
             {COPY.parentMakeCode}
           </Button>
           {/* Always mounted, so a screen reader hears the code arrive; boxed only once there is one. */}
-          <div className="live-region" aria-live="polite">
+          <div
+            className="live-region" // conventions-ignore: the card's own polite wrapper; a status role re-reads it all
+            aria-live="polite"
+          >
             {code && (
               <div className="parent-code">
                 {left > 0 ? (

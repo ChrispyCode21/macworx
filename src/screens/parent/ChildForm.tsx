@@ -160,7 +160,11 @@ export function ChildForm({ mode, onMode, child, focusName, onFocused, onAdded, 
         {COPY.parentChildSave}
       </Button>
       <LiveRegion role="alert">{problem ? <p className="parent-problem">{problem}</p> : null}</LiveRegion>
-      <p role="status">{notice ?? ''}</p>
+      <p
+        role="status" // conventions-ignore: already mounted and empty; its empty line is the panel's last gap
+      >
+        {notice ?? ''}
+      </p>
     </Panel>
   )
 }
