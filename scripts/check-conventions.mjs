@@ -8,7 +8,7 @@
 //   src/ui/format.ts; on-screen text only in src/copy.ts; colors only as tokens in src/index.css; in
 //   src/screens/parent/, status and alert lines only inside <LiveRegion> from src/ui/.
 // - no literal invisible (default-ignorable) or bidi characters in src/, worker/, e2e/, scripts/ or
-//   migrations/, comments and tests included: write them as \u escapes.
+//   migrations/, comments and tests included: remove them or write them as escapes.
 //
 // A line can opt out with a comment containing `conventions-ignore` and a reason, e.g.
 //   {/* conventions-ignore: "Great Wall" is a place name, not a grade */}
@@ -171,7 +171,7 @@ for (const f of ['src', 'worker', 'e2e', 'scripts', 'migrations'].flatMap((d) =>
           continue
         }
         problems.push(
-          `${shown(f)}:${i + 1}  Invisible or bidi character U+${code} at column ${m.index + 1}: write it as a \\u escape.`,
+          `${shown(f)}:${i + 1}  Invisible or bidi character U+${code} at column ${m.index + 1}: remove it, or write it as an escape (\\u.... in a JS/TS string, \\.... in CSS, char(...) in SQL).`,
         )
       }
     })
