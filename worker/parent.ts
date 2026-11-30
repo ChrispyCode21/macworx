@@ -347,13 +347,11 @@ interface StoredResult {
   correct: number
   finished: number
   grade: string | null
-  streak_bonus: number
   total: number
   mix: string | null
 }
 
-const RESULT_COLUMNS =
-  'id, kind, seed, detail, mix, day, answers, answered, correct, finished, grade, streak_bonus, total'
+const RESULT_COLUMNS = 'id, kind, seed, detail, mix, day, answers, answered, correct, finished, grade, total'
 
 /** A stored result's answers, or null when they don't match its answered count. */
 function storedAnswers(row: StoredResult): number[] | null {
