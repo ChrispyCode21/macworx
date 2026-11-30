@@ -13,6 +13,7 @@ import {
 import type { Device, LogEntry, ParentResult, ResultRow, Summary } from '../../parent/api'
 import type { Tab } from '../../parent/route'
 import { Button } from '../../ui/Button'
+import { LiveRegion } from '../../ui/LiveRegion'
 import { minutesLeft } from '../../ui/format'
 import { DevicesScreen } from './DevicesScreen'
 import { Overview } from './Overview'
@@ -204,11 +205,9 @@ export function ParentPage({
 
   return (
     <>
-      {problem && tab !== 'content' && (
-        <p className="parent-problem" role="alert">
-          {problem}
-        </p>
-      )}
+      <LiveRegion role="alert">
+        {problem && tab !== 'content' ? <p className="parent-problem">{problem}</p> : null}
+      </LiveRegion>
 
       {tab === 'shop' && <Shop name={childName} balance={summary?.balance ?? null} problem={readFailed} />}
 

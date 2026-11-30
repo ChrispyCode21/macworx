@@ -151,18 +151,18 @@ export function DevicesScreen({
             <PlusIcon size={18} />
             {COPY.parentMakeCode}
           </Button>
-          {code && (
-            <div className="parent-code" aria-live="polite">
-              {left > 0 ? (
+          {/* Always mounted, so a screen reader hears the code arrive; boxed only once there is one. */}
+          <div className={code ? 'parent-code' : 'live-region'} aria-live="polite">
+            {code &&
+              (left > 0 ? (
                 <>
                   <p className="parent-code-digits">{formatCode(code.code)}</p>
                   <p>{COPY.parentCodeExpires(left)}</p>
                 </>
               ) : (
                 <p>{COPY.parentCodeRanOut}</p>
-              )}
-            </div>
-          )}
+              ))}
+          </div>
           <p className="parent-note">{COPY.parentCodeFootnote}</p>
         </Panel>
 

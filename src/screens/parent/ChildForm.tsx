@@ -5,6 +5,7 @@ import type { Child, ParentResult } from '../../parent/api'
 import { checkChildFields, fillInitials, MAX_GRADE, MAX_INITIALS, MAX_NAME } from '../../parent/childFields'
 import type { FieldError } from '../../parent/childFields'
 import { Button } from '../../ui/Button'
+import { LiveRegion } from '../../ui/LiveRegion'
 import { Segmented } from '../../ui/Segmented'
 import { TextField } from '../../ui/TextField'
 import { Panel } from '../../ui/Panel'
@@ -158,11 +159,7 @@ export function ChildForm({ mode, onMode, child, focusName, onFocused, onAdded, 
       <Button ref={saveBox} onClick={onSave} disabled={saving || fields.name.trim() === ''}>
         {COPY.parentChildSave}
       </Button>
-      {problem && (
-        <p className="parent-problem" role="alert">
-          {problem}
-        </p>
-      )}
+      <LiveRegion role="alert">{problem ? <p className="parent-problem">{problem}</p> : null}</LiveRegion>
       <p role="status">{notice ?? ''}</p>
     </Panel>
   )
