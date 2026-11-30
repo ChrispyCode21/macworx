@@ -9,6 +9,7 @@ import { HeroLine, HeroNumber, HeroPanel, HeroRow, HeroUnit } from '../../ui/Her
 import { LiveRegion } from '../../ui/LiveRegion'
 import { ReviewStep } from '../../ui/ReviewStep'
 import { Safeguard } from '../../ui/Safeguard'
+import { SampleLabel } from '../../ui/SampleLabel'
 import { formatCalendarDay, formatNumber } from '../../ui/format'
 import { TextField } from '../../ui/TextField'
 import { HeadingAction, SectionHeading } from '../../ui/SectionHeading'
@@ -46,8 +47,7 @@ export function StreakScreen({ summary, days, problem, today, form, pending }: P
         {heroRange && <HeroLine>{formatRange(heroRange.start, heroRange.end)}</HeroLine>}
         <div className="streak-hero-details">
           <span className="streak-hero-best">
-            {COPY.parentStreakBest(personalBestStreak)}{' '}
-            <span className="device-sample">{COPY.parentSample}</span>
+            {COPY.parentStreakBest(personalBestStreak)} <SampleLabel />
           </span>
           {summary?.lastDay === today && <span className="streak-hero-today">{COPY.parentStreakToday}</span>}
         </div>

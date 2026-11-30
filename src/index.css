@@ -1371,6 +1371,13 @@ p {
   text-transform: uppercase;
 }
 
+.parent-sample {
+  font-size: var(--text-11);
+  font-weight: 600;
+  font-style: italic;
+  color: var(--p-muted);
+}
+
 /* Hero panel (docs/DESIGN.md §7): the shared parts; each screen sets its sizes (§4) below */
 .parent-hero {
   display: flex;
@@ -1504,13 +1511,6 @@ p {
   font-size: var(--text-15);
   color: var(--p-text);
   overflow-wrap: anywhere;
-}
-
-.device-sample {
-  font-size: var(--text-11);
-  font-weight: 600;
-  font-style: italic;
-  color: var(--p-muted);
 }
 
 .device-identity .button-bare {
@@ -2475,7 +2475,7 @@ p {
   gap: var(--space-10);
 }
 
-.streak-hero .device-sample {
+.streak-hero .parent-sample {
   color: var(--p-hero-muted);
 }
 

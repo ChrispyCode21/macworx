@@ -64,6 +64,11 @@ describe('the parent portal CSS (docs/DESIGN.md §2, §3, §5)', () => {
     expect(portal, 'a .parent-choice rule is scoped to one screen').not.toMatch(/\.[a-z-]+ \.parent-choice/)
   })
 
+  it('has one Sample label style (docs/DESIGN.md §7), not named for a screen', () => {
+    expect(portal.match(/\n\.parent-sample \{/g), '.parent-sample is defined once').toHaveLength(1)
+    expect(css).not.toContain('device-sample')
+  })
+
   it('has one divider, one note style and one chip (docs/DESIGN.md §7), not a copy per screen', () => {
     for (const name of ['parent-divider', 'parent-note', 'parent-chip'])
       expect(portal.match(new RegExp(`\\n\\.${name} \\{`, 'g')), `.${name} is defined once`).toHaveLength(1)
