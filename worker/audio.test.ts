@@ -74,6 +74,7 @@ describe('bytesOf', () => {
     expect([...(await bytesOf(new Response(MP3)))]).toEqual([...MP3])
     expect([...(await bytesOf(btoa(String.fromCharCode(...MP3))))]).toEqual([...MP3])
     expect((await bytesOf(undefined)).length).toBe(0)
+    await expect(bytesOf(new Response(MP3, { status: 500 }))).rejects.toThrow('500')
   })
 })
 
@@ -103,6 +104,12 @@ describe('POST /api/parent/words/:id/audio', () => {
     expect([...files.keys()]).toEqual([first])
   })
 
+  it('accepts MP3 that starts with a frame sync rather than an ID3 tag', async () => {
+    const id = await addWord('friend')
+    speak = async () => new Uint8Array([0xff, 0xf3, 0x64, 0xc4])
+    expect((await makeClip(id)).status).toBe(200)
+  })
+
   it('accepts the voice answering with a stream, a Response or base64', async () => {
     const id = await addWord('friend')
     for (const answer of [new Response(MP3).body, new Response(MP3), btoa(String.fromCharCode(...MP3))]) {
@@ -129,6 +136,10 @@ describe('POST /api/parent/words/:id/audio', () => {
       },
       async () => new Uint8Array(0),
       async () => undefined,
+      // Something came back, but it is not MP3 audio: a JSON body, a text answer, an error answer.
+      async () => new TextEncoder().encode('{"error":"model down"}'),
+      async () => new Response('model down'),
+      async () => new Response(MP3, { status: 500 }),
     ]) {
       speak = answer
       const { status, body } = await makeClip(id)

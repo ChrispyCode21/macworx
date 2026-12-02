@@ -21,15 +21,26 @@ export async function clipName(
 
 /**
  * The audio bytes of what the voice answered. The binding's type says a string, but a stream, bytes or a `Response`
- * are accepted too, so a different shape at runtime isn't an error. A string is base64.
+ * are accepted too, so a different shape at runtime isn't an error. A string is base64. A `Response` that is not ok
+ * throws: its body is an error, not audio.
  */
 export async function bytesOf(output: unknown): Promise<Uint8Array> {
   if (output instanceof Uint8Array) return output
   if (output instanceof ArrayBuffer) return new Uint8Array(output)
   if (output instanceof ReadableStream) return new Uint8Array(await new Response(output).arrayBuffer())
-  if (output instanceof Response) return new Uint8Array(await output.arrayBuffer())
+  if (output instanceof Response) {
+    if (!output.ok) throw new Error(`the voice answered ${output.status}`)
+    return new Uint8Array(await output.arrayBuffer())
+  }
   if (typeof output === 'string') return Uint8Array.from(atob(output), (char) => char.charCodeAt(0))
   return new Uint8Array(0)
+}
+
+/** Whether the bytes start as an MP3 file does: an `ID3` tag, or a frame sync (eleven set bits). */
+function isMp3(bytes: Uint8Array): boolean {
+  const [first, second = 0, third] = bytes
+  if (first === 0x49 && second === 0x44 && third === 0x33) return true
+  return first === 0xff && (second & 0xe0) === 0xe0
 }
 
 interface Speaker {
@@ -52,9 +63,10 @@ export async function postWordAudio({ db, params, bucket, ai }: ParentRequest): 
   if (!row) return error(404, 'unknown_word')
   if (!ai || !bucket) return error(503, 'no_audio')
 
+  let output: unknown
   let bytes: Uint8Array
   try {
-    const output = await (ai as unknown as Speaker).run(VOICE.model, {
+    output = await (ai as unknown as Speaker).run(VOICE.model, {
       text: speechText(row.word, row.sentence),
       speaker: VOICE.speaker,
       encoding: 'mp3',
@@ -64,7 +76,12 @@ export async function postWordAudio({ db, params, bucket, ai }: ParentRequest): 
     console.error(e)
     return error(502, 'speech_failed')
   }
-  if (bytes.length === 0) return error(502, 'speech_failed')
+  // Anything that isn't MP3 is "no audio" (SPEC E33). The log names the answer's shape, never its content.
+  if (!isMp3(bytes)) {
+    const shape = (output as object | null | undefined)?.constructor?.name ?? typeof output
+    console.error(`the voice answered with no MP3 audio: ${shape}, ${bytes.length} bytes`)
+    return error(502, 'speech_failed')
+  }
 
   const name = await clipName(row.word, row.sentence)
   await bucket.put(name, bytes, { httpMetadata: { contentType: 'audio/mpeg' } })
