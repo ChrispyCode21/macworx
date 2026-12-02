@@ -171,13 +171,7 @@ describe('the practice CSS (docs/DESIGN-PRACTICE.md §3, §5)', () => {
     ['.button-action', 'min-width: 220px;', '§7.4 action'],
     ['.button-action-secondary!', 'min-width: 170px;', '§7.4 action-secondary'],
     ['.button-crumb', 'min-height: 44px;', '§7.4 crumb hit area'],
-    [
-      '.button-support',
-      'border-radius: 0;',
-      '§7.4 support: square like the crumb, so their focus rings match (#191)',
-    ],
     ['.practice-pad-heading', 'height: var(--practice-pad-heading);', '§8 pad heading, from its token'],
-    ['.button-support', 'height: 44px;', '§7.4 support hit area'],
     ['.practice .pad', 'flex: 1;', '§8 the keys share the pad panel'],
     ['.practice .pad', 'grid-template-rows: repeat(4, minmax(0, 1fr));', '§8 four equal key rows'],
     [
@@ -209,7 +203,6 @@ describe('the practice CSS (docs/DESIGN-PRACTICE.md §3, §5)', () => {
       '.button-action',
       '.button-action-secondary',
       '.button-crumb',
-      '.button-support',
       '.button-choice',
       '.practice .button-key',
     ])

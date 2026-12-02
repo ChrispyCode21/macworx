@@ -3560,21 +3560,6 @@ p {
   color: var(--l-primary-ink);
 }
 
-.button-support {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
-  height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: var(--l-link);
-  font-size: var(--text-14);
-  font-weight: 500;
-}
-
-.word-choice,
 .answer-choice {
   flex: 1;
   line-height: 1.4;
@@ -3742,16 +3727,6 @@ p {
   color: var(--l-muted);
   font-size: var(--text-13);
   font-weight: 400;
-}
-
-.practice-choice-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-10);
-}
-
-.word-choice {
-  font-size: var(--text-24);
 }
 
 .practice-footnote {
