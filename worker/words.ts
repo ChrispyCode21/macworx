@@ -2,6 +2,7 @@
 // the portal ran before sending; this is the second look. Words are shared by every child, so no route here takes a
 // `child`, and none looks anything up in a dictionary.
 import { checkWord, normalizeTyped, SPELLING } from '../src/engine'
+import { removeFile } from './audio'
 import { error, json } from './http'
 import type { ParentRequest } from './parent-request'
 
@@ -97,6 +98,7 @@ interface WordRow {
   sentence: string
   alternates: string
   grade: number | null
+  audio: string | null
 }
 
 const present = (row: WordRow) => ({
@@ -105,12 +107,13 @@ const present = (row: WordRow) => ({
   sentence: row.sentence,
   alternates: JSON.parse(row.alternates) as string[],
   grade: row.grade,
+  audio: row.audio,
 })
 
 /** GET /api/parent/words: every word, alphabetical ignoring capitals. */
 export async function listWords({ db }: ParentRequest): Promise<Response> {
   const rows = await db
-    .prepare('SELECT id, word, sentence, alternates, grade FROM words ORDER BY id')
+    .prepare('SELECT id, word, sentence, alternates, grade, audio FROM words ORDER BY id')
     .all<WordRow>()
   const collator = new Intl.Collator('en', { sensitivity: 'accent' })
   const sorted = [...rows.results].sort((a, b) => collator.compare(a.word, b.word) || a.id - b.id)
@@ -118,10 +121,10 @@ export async function listWords({ db }: ParentRequest): Promise<Response> {
 }
 
 /** PATCH /api/parent/words/:id: changes the fields sent, checked as an entry is. */
-export async function patchWord({ request, db, params }: ParentRequest): Promise<Response> {
+export async function patchWord({ request, db, params, bucket }: ParentRequest): Promise<Response> {
   const id = Number(params.id)
   const stored = await db
-    .prepare('SELECT id, word, sentence, alternates, grade FROM words WHERE id = ?')
+    .prepare('SELECT id, word, sentence, alternates, grade, audio FROM words WHERE id = ?')
     .bind(id)
     .first<WordRow>()
   if (!stored) return error(404, 'unknown_word')
@@ -175,6 +178,9 @@ export async function patchWord({ request, db, params }: ParentRequest): Promise
     set.push('grade = ?')
     values.push(grade ?? null)
   }
+  // A clip of old text is never kept: a new word or sentence clears the name in the same write (SPEC §6.11, E30).
+  const respoken = checked.entry.word !== stored.word || checked.entry.sentence !== stored.sentence
+  if (respoken) set.push('audio = NULL')
   let changed: number
   try {
     const statements = [db.prepare(`UPDATE words SET ${set.join(', ')} WHERE id = ?`).bind(...values, id)]
@@ -193,6 +199,7 @@ export async function patchWord({ request, db, params }: ParentRequest): Promise
   }
   // The word was deleted between the read and the write: nothing was changed.
   if (changed === 0) return error(404, 'unknown_word')
+  if (respoken && stored.audio && bucket) await removeFile(bucket, stored.audio)
   return json(200, {
     word: {
       id,
@@ -200,18 +207,23 @@ export async function patchWord({ request, db, params }: ParentRequest): Promise
       sentence: checked.entry.sentence,
       alternates: checked.entry.alternates,
       grade: grade ?? null,
+      audio: respoken ? null : stored.audio,
     },
   })
 }
 
 /** DELETE /api/parent/words/:id. */
-export async function deleteWord({ db, params }: ParentRequest): Promise<Response> {
+export async function deleteWord({ db, params, bucket }: ParentRequest): Promise<Response> {
   const id = Number(params.id)
+  const clip = await db.prepare('SELECT audio FROM words WHERE id = ?').bind(id).first<{ audio: string | null }>()
   const [result] = await db.batch([
     db.prepare('DELETE FROM words WHERE id = ?').bind(id),
     voidAttempts(db, id),
   ])
-  return result!.meta.changes === 0 ? error(404, 'unknown_word') : json(200, { ok: true })
+  if (result!.meta.changes === 0) return error(404, 'unknown_word')
+  // Its clip goes with it (SPEC §6.11, E31).
+  if (clip?.audio && bucket) await removeFile(bucket, clip.audio)
+  return json(200, { ok: true })
 }
 
 /** Removes the attempts she hasn't checked that hold this word, so her next start is new words (SPEC §6.11, E19). */

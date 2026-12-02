@@ -20,6 +20,8 @@ export interface Env extends AccessEnv {
   PREVIEW_PAIR_CODE?: string
   /** Passage pictures (R2, `r2_buckets` in wrangler.jsonc). Missing means no picture is served: 404, never a throw. */
   PASSAGE_IMAGES?: R2Bucket
+  /** Workers AI (`ai` in wrangler.jsonc), which makes the spelling words' clips. Missing means 503 `no_audio`. */
+  AI?: Ai
 }
 
 /** Child routes; every one needs the iPad's device key (SPEC §2). */
@@ -64,6 +66,7 @@ export async function handle(
             email,
             now,
             bucket: env.PASSAGE_IMAGES,
+            ai: env.AI,
             params: { ...match.groups },
           })
       }

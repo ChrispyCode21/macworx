@@ -7,6 +7,7 @@ import { patchChild, postChild } from './children'
 import { postPairingCode } from './pair'
 import { putPicture } from './picture'
 import { deletePassage, getPassage, listPassages, postPassage, putPassage } from './passages'
+import { postWordAudio } from './audio'
 import { deleteWord, listWords, patchWord, postWords } from './words'
 import { childOf } from './parent-request'
 import type { ParentRequest } from './parent-request'
@@ -486,4 +487,5 @@ export const PARENT_ROUTES: {
   { method: 'POST', pattern: /^\/api\/parent\/words$/, run: postWords },
   { method: 'PATCH', pattern: /^\/api\/parent\/words\/(?<id>\d+)$/, run: patchWord },
   { method: 'DELETE', pattern: /^\/api\/parent\/words\/(?<id>\d+)$/, run: deleteWord },
+  { method: 'POST', pattern: /^\/api\/parent\/words\/(?<id>\d+)\/audio$/, run: postWordAudio },
 ]
