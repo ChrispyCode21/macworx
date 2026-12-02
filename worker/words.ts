@@ -215,7 +215,10 @@ export async function patchWord({ request, db, params, bucket }: ParentRequest):
 /** DELETE /api/parent/words/:id. */
 export async function deleteWord({ db, params, bucket }: ParentRequest): Promise<Response> {
   const id = Number(params.id)
-  const clip = await db.prepare('SELECT audio FROM words WHERE id = ?').bind(id).first<{ audio: string | null }>()
+  const clip = await db
+    .prepare('SELECT audio FROM words WHERE id = ?')
+    .bind(id)
+    .first<{ audio: string | null }>()
   const [result] = await db.batch([
     db.prepare('DELETE FROM words WHERE id = ?').bind(id),
     voidAttempts(db, id),

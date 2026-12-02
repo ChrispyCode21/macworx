@@ -39,12 +39,10 @@ afterEach(async () => {
 })
 
 const addWord = async (word: string, sentence = '') =>
-  (
-    await t.db
-      .prepare("INSERT INTO words (word, key, sentence, created_at) VALUES (?, ?, ?, 'now') RETURNING id")
-      .bind(word, word.toLowerCase(), sentence)
-      .first<{ id: number }>()
-  )!.id
+  (await t.db
+    .prepare("INSERT INTO words (word, key, sentence, created_at) VALUES (?, ?, ?, 'now') RETURNING id")
+    .bind(word, word.toLowerCase(), sentence)
+    .first<{ id: number }>())!.id
 const audioOf = async (id: number) =>
   (await t.db.prepare('SELECT audio FROM words WHERE id = ?').bind(id).first<{ audio: string | null }>())!
     .audio

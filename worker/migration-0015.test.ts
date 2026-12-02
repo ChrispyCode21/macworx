@@ -28,7 +28,9 @@ afterEach(async () => {
 
 describe('migration 0015', () => {
   it('keeps every word and gives each no clip', async () => {
-    await run("INSERT INTO words (word, key, sentence, created_at) VALUES ('Friend', 'friend', 'A friend.', 'now')")
+    await run(
+      "INSERT INTO words (word, key, sentence, created_at) VALUES ('Friend', 'friend', 'A friend.', 'now')",
+    )
     await run("INSERT INTO words (word, key, created_at) VALUES ('because', 'because', 'now')")
     await upgrade()
     const rows = await db.prepare('SELECT word, sentence, audio FROM words ORDER BY id').all<any>()

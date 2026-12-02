@@ -384,7 +384,8 @@ describe('the clip of a word (SPEC §6.11)', () => {
     return id
   }
   const audioOf = async (id: number) =>
-    (await t.db.prepare('SELECT audio FROM words WHERE id = ?').bind(id).first<{ audio: string | null }>())!.audio
+    (await t.db.prepare('SELECT audio FROM words WHERE id = ?').bind(id).first<{ audio: string | null }>())!
+      .audio
 
   it('shows audio in the list and in the PATCH answer', async () => {
     const id = await withClip()
@@ -394,7 +395,9 @@ describe('the clip of a word (SPEC §6.11)', () => {
       ['friend', 'words/abc.mp3'],
       ['plain', null],
     ])
-    expect((await call('PATCH', `/api/parent/words/${id}`, { grade: 2 })).body.word.audio).toBe('words/abc.mp3')
+    expect((await call('PATCH', `/api/parent/words/${id}`, { grade: 2 })).body.word.audio).toBe(
+      'words/abc.mp3',
+    )
   })
 
   it('E30: a new word or sentence removes the name and the file; alternates or grade alone keep them', async () => {
