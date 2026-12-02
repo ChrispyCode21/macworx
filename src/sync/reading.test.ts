@@ -125,7 +125,10 @@ describe('checking answers', () => {
 
   it('sends the attempt, her own day and her choice ids', async () => {
     let body: unknown
-    vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      if (path !== '/api/reading/result') {
+        return init.method === 'GET' ? json(200, mathState) : json(200, { seeds: [] })
+      }
       body = JSON.parse(init.body as string)
       return json(201, resultBody)
     })
@@ -133,10 +136,37 @@ describe('checking answers', () => {
     expect(body).toEqual({ attempt: 5, day: '2026-11-09', picks })
   })
 
+  it('sends unsent math results first, so the streak is counted in order', async () => {
+    queueResult({ seed: 1, day: '2026-11-08', answers: [1, 2, 3] })
+    const checked = await reading.checkReading(5, picks, now)
+    expect(checked.kind).toBe('checked')
+    expect(calls.indexOf('POST /api/results')).toBeGreaterThanOrEqual(0)
+    expect(calls.indexOf('POST /api/results')).toBeLessThan(calls.indexOf('POST /api/reading/result'))
+    expect(getWorkerState()).toEqual(resultBody.state)
+  })
+
+  it('is offline, and sends no reading result, when a queued math result can not be sent', async () => {
+    queueResult({ seed: 1, day: '2026-11-08', answers: [1, 2, 3] })
+    routes['POST /api/results'] = () => 'offline'
+    expect((await reading.checkReading(5, picks, now)).kind).toBe('offline')
+    expect(calls).not.toContain('POST /api/reading/result')
+    routes['POST /api/results'] = () => json(201, { result: {}, state: mathState })
+    expect((await reading.checkReading(5, picks, now)).kind).toBe('checked')
+    expect(calls).not.toContain('POST /api/reading/start')
+  })
+
+  it('is offline when the sync finds the iPad unpaired', async () => {
+    queueResult({ seed: 1, day: '2026-11-08', answers: [1, 2, 3] })
+    routes['POST /api/results'] = () => json(401, { error: 'unauthorized' })
+    expect((await reading.checkReading(5, picks, now)).kind).toBe('offline')
+    expect(getDeviceKey()).toBeNull()
+    expect(calls).not.toContain('POST /api/reading/result')
+  })
+
   it('offline keeps nothing stored, and a retry reuses the attempt without calling start', async () => {
     routes['POST /api/reading/result'] = () => 'offline'
     expect((await reading.checkReading(5, picks, now)).kind).toBe('offline')
-    expect(getWorkerState()).toBeNull()
+    expect(getWorkerState()).toEqual(mathState)
     routes['POST /api/reading/result'] = () => json(200, resultBody)
     const again = await reading.checkReading(5, picks, now)
     expect(again.kind).toBe('checked')
@@ -148,7 +178,7 @@ describe('checking answers', () => {
     const { correct: _correct, ...withoutCorrect } = resultBody.result
     routes['POST /api/reading/result'] = () => json(201, { ...resultBody, result: withoutCorrect })
     expect((await reading.checkReading(5, picks, now)).kind).toBe('offline')
-    expect(getWorkerState()).toBeNull()
+    expect(getWorkerState()).toEqual(mathState)
   })
 
   it('a repeated 200 carries the same recorded numbers', async () => {

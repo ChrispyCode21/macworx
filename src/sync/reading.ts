@@ -119,8 +119,11 @@ function isResult(value: unknown): value is ReadingResult {
 /**
  * Check answers: her choices go with the attempt `start` gave and the iPad's own day (§6.8). Never calls `start`
  * again, so a retry keeps the attempt, and the Worker returns the recorded result for it instead of paying twice.
+ * Unsent math results go first, so the streak is counted in order.
  */
 export async function checkReading(attempt: number, picks: Pick[], now: Date): Promise<CheckOutcome> {
+  if (!getDeviceKey()) return { kind: 'offline' }
+  if (!(await syncBeforeReading())) return { kind: 'offline' }
   const key = getDeviceKey()
   if (!key) return { kind: 'offline' }
   const response = await post(key, '/api/reading/result', { attempt, day: localDay(now), picks })

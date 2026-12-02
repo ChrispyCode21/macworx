@@ -25,6 +25,7 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ### Fixed
 
+- **Reading's Check answers sends unsent math results first (children):** offline math is counted before the reading result, so the streak moves in order. If those results can't be sent, she sees the Wi-Fi line and her choices stay.
 - **Screen readers hear Home's Wi-Fi and no-speech lines (children):** VoiceOver now announces "This iPad can't say words out loud." on Spelling and the "Connect to Wi-Fi" lines on Reading and Spelling when they appear. Nothing looks different.
 - **The Streak screen at midnight (parents):** on a page left open past midnight, the last 7 days and "Today ✓" stay on the day they were read for, and a save on the new day moves them to it.
 - **Screen readers hear the portal's messages (parents):** the parent portal's saved and problem messages, the pairing code and "We can't show your children right now." now arrive in places that were already on the page, so a screen reader can announce them. Nothing looks different.
