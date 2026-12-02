@@ -78,7 +78,9 @@ test('without speech Spelling starts nothing: Home says why and no request is ma
   const api: string[] = []
   await open(page, api, false)
   const before = api.length
-  await expect(page.getByText("This iPad can't say words out loud.")).toBeVisible()
+  await expect(
+    page.locator('.home-subject-line', { hasText: "This iPad can't say words out loud." }),
+  ).toBeVisible()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
   expect(api.length).toBe(before)
 })

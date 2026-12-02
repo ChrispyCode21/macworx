@@ -116,6 +116,8 @@ test('no speech: nothing starts and no spelling request is made, even paired', a
   })
   const { api } = await pair(page, () => 'ok')
   await start(page)
-  await expect(page.getByText("This iPad can't say words out loud.")).toBeVisible()
+  await expect(
+    page.locator('.home-subject-line', { hasText: "This iPad can't say words out loud." }),
+  ).toBeVisible()
   expect(api.filter((p) => p.startsWith('/api/spelling'))).toHaveLength(0)
 })

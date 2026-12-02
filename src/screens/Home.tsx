@@ -68,6 +68,8 @@ export function Home({
   spellingSilent,
   numbers,
 }: Props) {
+  const spellingNote = spellingSilent ? COPY.spellingSilent : spellingOffline ? COPY.spellingOffline : null
+  const readingNote = readingOffline ? COPY.readingOffline : null
   return (
     <div className="home">
       <HomeBar />
@@ -75,6 +77,11 @@ export function Home({
         <div className="home-intro">
           <h1 className="home-heading">{COPY.homeHeading}</h1>
           <p className="home-subheading">{COPY.homeSubheading}</p>
+        </div>
+        {/* Always mounted, so a line that appears later is announced; the cards show the same lines. */}
+        <div className="visually-hidden" role="status">
+          {spellingNote && <p>{spellingNote}</p>}
+          {readingNote && <p>{readingNote}</p>}
         </div>
         <div className="home-columns">
           <section className="home-subjects" aria-labelledby="home-subjects-heading">
@@ -91,19 +98,13 @@ export function Home({
               />
               <SubjectCard
                 title={COPY.subjectSpelling}
-                line={
-                  spellingSilent
-                    ? COPY.spellingSilent
-                    : spellingOffline
-                      ? COPY.spellingOffline
-                      : COPY.homeSpellingLine
-                }
+                line={spellingNote ?? COPY.homeSpellingLine}
                 icon={<span className="home-aa">{COPY.homeSpellingIcon}</span>}
                 onStart={() => onOpen('spelling')}
               />
               <SubjectCard
                 title={COPY.subjectReading}
-                line={readingOffline ? COPY.readingOffline : COPY.homeReadingLine}
+                line={readingNote ?? COPY.homeReadingLine}
                 icon={<BookOpenIcon size={28} />}
                 onStart={() => onOpen('reading')}
               />
