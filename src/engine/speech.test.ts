@@ -14,7 +14,7 @@ describe('speechText (SPEC §6.11)', () => {
   it('E26: adds a period to a sentence that lacks end punctuation and leaves ! and ? alone', () => {
     expect(speechText('because', "Because it's fun")).toBe("Because. Because it's fun.")
     expect(speechText('because', 'Is it fun?')).toBe('Because. Is it fun?')
-    expect(speechText('go', 'Go!')).toBe('Go. Go!')
+    expect(speechText('because', 'Go!')).toBe('Because. Go!')
     expect(speechText('go', 'She said "Go!"')).toBe('Go. She said "Go!"')
   })
 
