@@ -76,6 +76,36 @@ describe('Home (SPEC §5.1 step 1)', () => {
     expect(html).not.toContain('Listen to a word, then type it.')
   })
 
+  describe('the always-mounted status region', () => {
+    const region = (html: string) => /<div class="visually-hidden" role="status">(.*?)<\/div>/.exec(html)?.[1]
+
+    it('is there and empty when no line is showing', () => {
+      expect(region(render())).toBe('')
+    })
+
+    it('carries the story line when Reading found no connection', () => {
+      expect(region(render({ readingOffline: true }))).toBe('<p>Connect to Wi-Fi to get your next story!</p>')
+    })
+
+    it('carries the words line when Spelling found no connection', () => {
+      expect(region(render({ spellingOffline: true }))).toBe(
+        '<p>Connect to Wi-Fi to get your next words!</p>',
+      )
+    })
+
+    it('carries the no-speech line, not the Wi-Fi words line, when both are set', () => {
+      expect(region(render({ spellingSilent: true, spellingOffline: true }))).toBe(
+        '<p>This iPad can&#x27;t say words out loud.</p>',
+      )
+    })
+
+    it('carries both the Reading and Spelling lines when both are set', () => {
+      expect(region(render({ readingOffline: true, spellingOffline: true }))).toBe(
+        '<p>Connect to Wi-Fi to get your next words!</p><p>Connect to Wi-Fi to get your next story!</p>',
+      )
+    })
+  })
+
   it('shows the two Shop controls but they do nothing yet', () => {
     const html = render()
     expect(html.match(/aria-disabled="true"/g)).toHaveLength(2)
