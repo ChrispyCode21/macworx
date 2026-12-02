@@ -47,6 +47,13 @@ export const SPELLING = {
   saveBytes: 256 * 1024,
 } as const
 
+/** The one voice for every word's clip, and where the clips live in R2 (SPEC §6.11). */
+export const VOICE = {
+  model: '@cf/deepgram/aura-2-en',
+  speaker: 'thalia',
+  audioPrefix: 'words/',
+} as const
+
 /** Problems in one assignment. */
 export const ASSIGNMENT_SIZE = ASSIGNMENT.addition + ASSIGNMENT.subtraction + ASSIGNMENT.multiplication
 
