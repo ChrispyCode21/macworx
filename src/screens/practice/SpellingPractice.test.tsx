@@ -48,7 +48,7 @@ describe('SpellingPractice', () => {
   it('shows her avatar and name from the child it opens with', () => {
     const html = render(NUMBERS, { name: 'Ada', grade: '4th grade', initials: 'AL' })
     expect(html).toContain('>AL<')
-    expect(html).toContain('⁨Ada⁩ · ⁨4th grade⁩')
+    expect(html).toContain('\u2068Ada\u2069 · \u20684th grade\u2069')
   })
 
   it("with the Worker's words it is that many words long, not 8", () => {

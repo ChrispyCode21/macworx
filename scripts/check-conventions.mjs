@@ -7,9 +7,12 @@
 // - shared UI: <Button> from src/ui/ instead of a raw <button>, and number formatting only in
 //   src/ui/format.ts; on-screen text only in src/copy.ts; colors only as tokens in src/index.css; in
 //   src/screens/parent/, status and alert lines only inside <LiveRegion> from src/ui/.
+// - no literal invisible (default-ignorable) or bidi characters in src/, worker/, e2e/, scripts/ or
+//   migrations/, comments and tests included: remove them or write them as escapes.
 //
 // A line can opt out with a comment containing `conventions-ignore` and a reason, e.g.
 //   {/* conventions-ignore: "Great Wall" is a place name, not a grade */}
+// except from the invisible and bidi character rule, which has no opt-out.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -24,8 +27,18 @@ function files(dir, pattern) {
 
 const problems = []
 const shown = (file) => relative('.', file).replaceAll('\\', '/')
+// The script's own tests add and remove probe files while it runs: a file gone since it was listed breaks
+// no rule.
+function read(file) {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return ''
+    throw error
+  }
+}
 function check(file, rules) {
-  const lines = readFileSync(file, 'utf8').split('\n')
+  const lines = read(file).split('\n')
   lines.forEach((line, i) => {
     if (line.includes('conventions-ignore') || /^\s*(\/\/|\*|\/\*)/.test(line)) return
     for (const { test, message } of rules) {
@@ -143,6 +156,27 @@ for (const f of source.filter((f) => f !== join('src', 'engine', 'config.ts'))) 
 for (const f of source) check(f, wordingRules)
 for (const f of tests) check(f, testRules)
 
+// Characters no editor shows (Trojan Source and stray zero-widths). Not through check(): comments
+// count too, there is no opt-out, and this rule prints only the code point and column, not the line.
+const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}]/gu
+const textFile = /\.(tsx?|mjs|js|css|sql|json|txt)$/
+for (const f of ['src', 'worker', 'e2e', 'scripts', 'migrations'].flatMap((d) => files(d, textFile))) {
+  read(f)
+    .split('\n')
+    .forEach((line, i) => {
+      for (const m of line.matchAll(HIDDEN)) {
+        const code = m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0')
+        if (code === 'FEFF' && i === 0 && m.index === 0) {
+          problems.push(`${shown(f)}:1  File starts with a byte-order mark: save it as UTF-8 without BOM.`)
+          continue
+        }
+        problems.push(
+          `${shown(f)}:${i + 1}  Invisible or bidi character U+${code} at column ${m.index + 1}: remove it, or write it as an escape (\\u.... in a JS/TS string, \\.... in CSS, char(...) in SQL).`,
+        )
+      }
+    })
+}
+
 // The Playwright job runs in Microsoft's image, whose tag must match the installed Playwright exactly.
 const playwrightVersion = JSON.parse(readFileSync('package.json', 'utf8')).devDependencies['@playwright/test']
 const lockedVersion = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages[
@@ -161,4 +195,4 @@ if (problems.length > 0) {
   console.error(`Convention problems (CLAUDE.md, "Architecture rules"):\n\n${problems.join('\n\n')}`)
   process.exit(1)
 }
-console.log('Engine, grade labels, wording and tests follow the conventions.')
+console.log('Engine, grade labels, wording, tests and characters follow the conventions.')

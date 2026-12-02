@@ -144,7 +144,7 @@ D1, one database per environment (see "Hosting"). STRICT tables, from `migration
 |---|---|
 | `format:check` | Prettier formatting. |
 | `lint` | oxlint. In `src/engine/` it allows only `./` imports (no React, packages or Node modules; engine tests may also import `vitest`) and rejects `fetch`, `globalThis`, the DOM, `Date`, `crypto` and `performance` (`.oxlintrc.json`). |
-| `check:conventions` | No `.tsx` files or `Math.random` in the engine; grade labels only in `src/engine/config.ts`; never-negative wording in strings and JSX text under `src/`; no skipped, todo or focused tests; `<Button>`, `src/ui/format.ts`, `src/copy.ts` and color tokens instead of raw buttons, inline formatting, JSX text or hex colors (`scripts/check-conventions.mjs`). |
+| `check:conventions` | No `.tsx` files or `Math.random` in the engine; grade labels only in `src/engine/config.ts`; never-negative wording in strings and JSX text under `src/`; no skipped, todo or focused tests; `<Button>`, `src/ui/format.ts`, `src/copy.ts` and color tokens instead of raw buttons, inline formatting, JSX text or hex colors; no literal invisible (default-ignorable) or bidi characters in `src/`, `worker/`, `e2e/`, `scripts/` or `migrations/` (remove them or write them as escapes) (`scripts/check-conventions.mjs`). |
 | `check:spec` | Every SPEC §7 example ID has a test named `it('ID: ...')`, unless it's listed in `scripts/spec-pending.txt`. Commented-out tests don't count. A listed ID that has a test fails too, so the list only shrinks. |
 | `check:changelog` | CHANGELOG.md has a section for `package.json`'s version. |
 | `test` | Vitest: `src/`, `worker/` and `scripts/` tests. `scripts/engine-purity.test.mjs` proves the engine checks fire. |
