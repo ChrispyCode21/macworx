@@ -1,17 +1,21 @@
 // A spelling word's spoken clip: made with Workers AI, kept in R2 under `words/` (SPEC §6.11, §8, E28-E34).
 // Only a parent route reaches it, behind Access like every /api/parent/* path.
 import { speechText, VOICE } from '../src/engine'
+import { sha256Hex } from './auth'
 import { error, json } from './http'
 import type { ParentRequest } from './parent-request'
 
 /**
  * The clip's R2 key: the SHA-256 (hex) of the stored word, the stored sentence and the voice, never of the speech
- * text. The parts are joined with a newline, which none of them can contain, so the split is unambiguous.
+ * text. The parts are joined with newlines. The word and the voice can't contain one, which keeps the split
+ * unambiguous even though the sentence can.
  */
-export async function clipName(word: string, sentence: string): Promise<string> {
-  const input = new TextEncoder().encode(`${word}\n${sentence}\n${VOICE.model}:${VOICE.speaker}`)
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', input))
-  const hex = [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+export async function clipName(
+  word: string,
+  sentence: string,
+  voice: { model: string; speaker: string } = VOICE,
+): Promise<string> {
+  const hex = await sha256Hex(`${word}\n${sentence}\n${voice.model}:${voice.speaker}`)
   return `${VOICE.audioPrefix}${hex}.mp3`
 }
 

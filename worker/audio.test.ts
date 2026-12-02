@@ -1,5 +1,6 @@
 // A spelling word's clip: made with Workers AI, kept in R2 (SPEC §6.11, §8, E28-E34). The AI and the bucket are fakes.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { VOICE } from '../src/engine'
 import { clearAccessKeys } from './access'
 import { bytesOf, clipName } from './audio'
 import { accessToken } from './test/access-keys'
@@ -59,13 +60,9 @@ describe('clipName', () => {
     expect(await clipName('because', 'It is fun')).not.toBe(base)
     // The split between the parts can't be moved: word "a", sentence "b" is not word "a\nb"-style input.
     expect(await clipName('ab', '')).not.toBe(await clipName('a', 'b'))
-    // The voice is part of the name: the same input under another speaker would differ.
-    const { VOICE } = await import('../src/engine')
-    const other = new TextEncoder().encode(`because\nIt is fun.\n${VOICE.model}:other`)
-    const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', other))]
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('')
-    expect(`words/${hex}.mp3`).not.toBe(base)
+    // The voice is part of the name: another speaker, or another model, is another file.
+    expect(await clipName('because', 'It is fun.', { ...VOICE, speaker: 'other' })).not.toBe(base)
+    expect(await clipName('because', 'It is fun.', { ...VOICE, model: 'other' })).not.toBe(base)
   })
 })
 
