@@ -14,7 +14,6 @@ import type { ComponentProps } from 'react'
  * - action-secondary: the quieter action beside it
  * - crumb: the back control in the heading
  * - play: the round Play button
- * - support: a quiet text button with an icon
  * - choice: one answer in a radio group
  * The mix screen's mix-cell (one problem to pick) and mix-shortcut (Same as last time), SPEC §5.1 step 2.
  * Home's variants (SPEC §5.1): home-start (a subject card's Start), home-nav (a top bar link), home-link (a text link
@@ -32,7 +31,6 @@ export type ButtonVariant =
   | 'action-secondary'
   | 'crumb'
   | 'play'
-  | 'support'
   | 'choice'
   | 'home-start'
   | 'home-nav'
