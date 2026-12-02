@@ -425,6 +425,65 @@ describe('the clip of a word (SPEC §6.11)', () => {
     expect(deleted).toEqual(['words/abc.mp3'])
   })
 
+  /** The Worker's database, with `prepare` or `batch` replaced so another write lands in the middle of a request. */
+  const meddle = (over: (db: D1Database) => Partial<D1Database>) => {
+    const real = t.db
+    const replaced = over(real)
+    t.env.DB = new Proxy(real, {
+      get: (target, prop) => {
+        const value = (replaced as any)[prop] ?? (target as any)[prop]
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+  }
+
+  it('E30: a clip saved after the PATCH read the word is cleared when the PATCH puts the old sentence back', async () => {
+    const id = await withClip()
+    meddle((db) => ({
+      prepare: (sql: string) => {
+        if (!sql.startsWith('SELECT id FROM words WHERE key')) return db.prepare(sql)
+        return {
+          bind: (...args: unknown[]) => ({
+            first: async () => {
+              await db
+                .prepare("UPDATE words SET sentence = 'Changed.', audio = 'words/changed.mp3' WHERE id = ?")
+                .bind(id)
+                .run()
+              return db
+                .prepare(sql)
+                .bind(...args)
+                .first()
+            },
+          }),
+        } as unknown as D1PreparedStatement
+      },
+    }))
+    const saved = await call('PATCH', `/api/parent/words/${id}`, { sentence: 'A good friend.' })
+    expect([saved.status, saved.body.word.audio]).toEqual([200, null])
+    expect([await audioOf(id), deleted]).toEqual([null, ['words/changed.mp3']])
+  })
+
+  it('E31: a clip saved just before the delete is written is removed with the word', async () => {
+    const id = await withClip()
+    meddle((db) => ({
+      batch: (async (statements: D1PreparedStatement[]) => {
+        await db.prepare("UPDATE words SET audio = 'words/late.mp3' WHERE id = ?").bind(id).run()
+        return db.batch(statements)
+      }) as D1Database['batch'],
+    }))
+    expect((await call('DELETE', `/api/parent/words/${id}`)).status).toBe(200)
+    expect(deleted).toEqual(['words/late.mp3'])
+  })
+
+  it('a file another word row holds is not removed', async () => {
+    const first = await withClip()
+    const second = await withClip('other')
+    await call('PATCH', `/api/parent/words/${first}`, { sentence: 'New.' })
+    expect(deleted).toEqual([])
+    await call('DELETE', `/api/parent/words/${second}`)
+    expect(deleted).toEqual(['words/abc.mp3'])
+  })
+
   it('a file that will not delete does not fail the save or the delete', async () => {
     failDelete = true
     const id = await withClip()

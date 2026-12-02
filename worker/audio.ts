@@ -92,17 +92,23 @@ export async function postWordAudio({ db, params, bucket, ai }: ParentRequest): 
     .bind(name, id, row.word, row.sentence)
     .run()
   if (saved.meta.changes === 0) {
-    await removeFile(bucket, name)
+    await removeFile(db, bucket, name)
     const still = await db.prepare('SELECT 1 AS ok FROM words WHERE id = ?').bind(id).first()
     return still ? error(409, 'busy') : error(404, 'unknown_word')
   }
-  if (row.audio && row.audio !== name) await removeFile(bucket, row.audio)
+  if (row.audio && row.audio !== name) await removeFile(db, bucket, row.audio)
   return json(200, { audio: name })
 }
 
-/** Deletes a clip's file. A failure leaves a file nobody can reach, which is not the parent's problem: it is logged. */
-export async function removeFile(bucket: R2Bucket, name: string): Promise<void> {
+/**
+ * Deletes a clip's file, unless a word row holds its name: names come from the word, sentence and voice, not the row,
+ * so a word added again or a sentence put back can share the name of a removal still on its way. This narrows that
+ * race but doesn't close it: a row can take the name between the look and the delete. A failure leaves a file nobody
+ * can reach, which is not the parent's problem: it is logged.
+ */
+export async function removeFile(db: D1Database, bucket: R2Bucket, name: string): Promise<void> {
   try {
+    if (await db.prepare('SELECT 1 FROM words WHERE audio = ?').bind(name).first()) return
     await bucket.delete(name)
   } catch (e) {
     console.error(e)
