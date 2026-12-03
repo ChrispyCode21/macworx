@@ -185,5 +185,3 @@ export function createClipRun({
     makeMissing: () => read(true),
   }
 }
-
-export type ClipRun = ReturnType<typeof createClipRun>
