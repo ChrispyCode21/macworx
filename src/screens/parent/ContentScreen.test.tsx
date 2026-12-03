@@ -4,6 +4,7 @@ import { COPY } from '../../copy'
 import { parsePassageJson } from '../../engine'
 import { ContentScreen } from './ContentScreen'
 import type { PassageForm } from './usePassageForm'
+import type { WordAudio } from './useWordAudio'
 import type { WordsForm } from './useWordsForm'
 
 const noop = () => {}
@@ -46,8 +47,9 @@ const wordsForm = (over: Partial<WordsForm> = {}): WordsForm => ({
   removeAlternate: () => {},
   ...over,
 })
+const audio: WordAudio = { state: { status: 'idle' }, afterSave: noop, afterEdit: noop, makeMissing: noop }
 const render = (draft: string, over: Partial<PassageForm> = {}, words: Partial<WordsForm> = {}) =>
-  renderToStaticMarkup(<ContentScreen form={form(draft, over)} words={wordsForm(words)} />)
+  renderToStaticMarkup(<ContentScreen form={form(draft, over)} words={wordsForm(words)} audio={audio} />)
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/'/g, '&#x27;').replace(/"/g, '&quot;')
 
 const valid = JSON.stringify({

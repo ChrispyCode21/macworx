@@ -9,6 +9,7 @@ interface Word {
   sentence: string
   alternates: string[]
   grade: number | null
+  audio: string | null
 }
 
 async function api(page: Page, words: Word[], gate: Promise<void> = Promise.resolve()) {
@@ -59,10 +60,19 @@ async function api(page: Page, words: Word[], gate: Promise<void> = Promise.reso
   return { patches, deletes }
 }
 
+// Every word has a clip, which the answers to an edit keep, so no clip is asked for here (words-audio.spec.ts).
+const audio = 'words/a.mp3'
 const list = (): Word[] => [
-  { id: 1, word: 'because', sentence: '', alternates: [], grade: null },
-  { id: 2, word: 'favourite', sentence: 'My favourite colour.', alternates: ['favorite'], grade: null },
-  { id: 3, word: 'friend', sentence: '', alternates: [], grade: null },
+  { id: 1, word: 'because', sentence: '', alternates: [], grade: null, audio },
+  {
+    id: 2,
+    word: 'favourite',
+    sentence: 'My favourite colour.',
+    alternates: ['favorite'],
+    grade: null,
+    audio,
+  },
+  { id: 3, word: 'friend', sentence: '', alternates: [], grade: null, audio },
 ]
 
 test('the dialog lists the words, searches them, edits one and shows a clash in plain words', async ({

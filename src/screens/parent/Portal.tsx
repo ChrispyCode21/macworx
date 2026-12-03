@@ -27,6 +27,7 @@ import { ContentScreen } from './ContentScreen'
 import type { ChildMode } from './ChildForm'
 import { ParentPage } from './ParentPage'
 import { usePassageForm } from './usePassageForm'
+import { useWordAudio } from './useWordAudio'
 import { useWordsForm } from './useWordsForm'
 
 const NAV: Record<Tab, { label: string; icon: (size: number) => ReactNode }> = {
@@ -101,7 +102,8 @@ export function Portal() {
   const [renames, setRenames] = useState(0)
   // The passage a parent is pasting on Content, and its save: kept here so they survive a switch to another tab.
   const passageForm = usePassageForm()
-  const wordsForm = useWordsForm()
+  const wordAudio = useWordAudio()
+  const wordsForm = useWordsForm(wordAudio.afterSave)
   const title = useRef<HTMLHeadingElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
 
@@ -304,7 +306,7 @@ export function Portal() {
         </div>
         <main className="portal-main">
           {load.status === 'ready' && tab === 'content' && (
-            <ContentScreen form={passageForm} words={wordsForm} />
+            <ContentScreen form={passageForm} words={wordsForm} audio={wordAudio} />
           )}
           {/* Stays mounted on Content too (it shows nothing of its own there), so no tab's state is lost. */}
           {load.status === 'ready' && (

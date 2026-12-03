@@ -34,7 +34,7 @@ const MAX_LISTED = 10
  * The state of the Content screen's word list (SPEC §5.3). It lives in the Portal, so the pasted words and a save in
  * flight survive a visit to another tab, and Save can't be sent twice.
  */
-export function useWordsForm() {
+export function useWordsForm(onSaved: (words: readonly WordEntry[]) => void) {
   const [draft, setDraftState] = useState('')
   const [saving, setSaving] = useState(false)
   const [note, setNote] = useState<WordsNote | null>(null)
@@ -120,6 +120,8 @@ export function useWordsForm() {
       return
     }
     setNote({ tone: 'info', text: COPY.wordsAdded(result.body.added, result.body.skipped) })
+    // Their clips are asked for apart from the save, which is done whatever comes of them.
+    onSaved(sendable)
     // Only the text that was saved goes: words typed meanwhile (after it) stay. A word that stays keeps its added
     // spelling, so the advice doesn't offer again what was saved.
     if (latest.current.startsWith(sent)) {

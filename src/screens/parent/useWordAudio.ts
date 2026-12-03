@@ -1,0 +1,13 @@
+import { useState } from 'react'
+import { listWords, makeWordAudio } from '../../parent/api'
+import { createClipRun } from '../../parent/wordAudio'
+import type { ClipRunState } from '../../parent/wordAudio'
+
+/** The Content screen's clip run (SPEC §5.3). It lives in the Portal, so a run goes on across tabs. */
+export function useWordAudio() {
+  const [state, setState] = useState<ClipRunState>({ status: 'idle' })
+  const [run] = useState(() => createClipRun({ list: listWords, make: makeWordAudio, onChange: setState }))
+  return { ...run, state }
+}
+
+export type WordAudio = ReturnType<typeof useWordAudio>

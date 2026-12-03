@@ -5,14 +5,16 @@ import { Panel } from '../../ui/Panel'
 import { Safeguard } from '../../ui/Safeguard'
 import { SectionHeading } from '../../ui/SectionHeading'
 import { TextField } from '../../ui/TextField'
+import { AudioLine } from './AudioLine'
 import { EditListDialog } from './EditListDialog'
+import type { WordAudio } from './useWordAudio'
 import type { WordsForm } from './useWordsForm'
 
 /**
  * The Spelling card on the Content screen (SPEC §5.3): type or paste words, one per line or separated by commas.
  * A line can be `word: sentence` or `word/alternate`. Its state is the Portal's (`useWordsForm`).
  */
-export function WordsCard({ form }: { form: WordsForm }) {
+export function WordsCard({ form, audio }: { form: WordsForm; audio: WordAudio }) {
   const { draft, setDraft, count, problems, saving, note, save, advice, addAlternate, removeAlternate } = form
   const [editing, setEditing] = useState(false)
   const editButton = useRef<HTMLButtonElement>(null)
@@ -98,7 +100,20 @@ export function WordsCard({ form }: { form: WordsForm }) {
       <Button ref={editButton} variant="secondary" onClick={() => setEditing(true)}>
         {COPY.wordsEdit}
       </Button>
-      <EditListDialog open={editing} onClose={() => setEditing(false)} returnFocusTo={editButton} />
+      <Button
+        variant="secondary"
+        disabled={audio.state.status === 'checking' || audio.state.status === 'making'}
+        onClick={audio.makeMissing}
+      >
+        {COPY.audioMake}
+      </Button>
+      <AudioLine state={audio.state} />
+      <EditListDialog
+        open={editing}
+        onClose={() => setEditing(false)}
+        returnFocusTo={editButton}
+        audio={audio}
+      />
     </Panel>
   )
 }

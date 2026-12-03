@@ -11,6 +11,7 @@ import { Safeguard } from '../../ui/Safeguard'
 import { SectionHeading } from '../../ui/SectionHeading'
 import { TextField } from '../../ui/TextField'
 import type { PassageForm } from './usePassageForm'
+import type { WordAudio } from './useWordAudio'
 import type { WordsForm } from './useWordsForm'
 import { PassagesList } from './PassagesList'
 import { WordsCard } from './WordsCard'
@@ -44,7 +45,15 @@ function Preview({ passage }: { passage: CheckedPassage }) {
  * The Content screen (SPEC §5.3): where a parent adds practice content that every child shares. Today that is a
  * pasted reading passage; the words card comes with the spelling list. Its state is the Portal's (`usePassageForm`).
  */
-export function ContentScreen({ form, words }: { form: PassageForm; words: WordsForm }) {
+export function ContentScreen({
+  form,
+  words,
+  audio,
+}: {
+  form: PassageForm
+  words: WordsForm
+  audio: WordAudio
+}) {
   const {
     draft,
     setDraft,
@@ -67,7 +76,7 @@ export function ContentScreen({ form, words }: { form: PassageForm; words: Words
   return (
     <div className="content" ref={root}>
       <div className="content-cards">
-        <WordsCard form={words} />
+        <WordsCard form={words} audio={audio} />
         <Panel className="content-card" aria-label={COPY.contentReadingHeading}>
           <div className="content-card-head">
             <p className="portal-eyebrow">{COPY.contentReadingEyebrow}</p>
