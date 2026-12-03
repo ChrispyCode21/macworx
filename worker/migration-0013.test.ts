@@ -7,7 +7,9 @@ let mf: Miniflare
 let db: D1Database
 const upTo12 = () => migrationStatements('0012_words.sql').length
 const upgrade = async () => {
-  for (const sql of migrationStatements().slice(upTo12())) await db.prepare(sql).run()
+  // Only 0013 itself: a later migration may add columns to the tables this one rebuilds.
+  const upTo13 = migrationStatements('0013_spelling_results.sql').length
+  for (const sql of migrationStatements().slice(upTo12(), upTo13)) await db.prepare(sql).run()
 }
 const run = (sql: string) => db.prepare(sql).run()
 const rows = async (sql: string) => (await db.prepare(sql).all()).results as Record<string, any>[]

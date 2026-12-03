@@ -44,6 +44,12 @@ describe('wrangler configs', () => {
     expect(previewMigrations.r2_buckets).toBeUndefined()
   })
 
+  it('bind Workers AI as AI in production and previews, but not in the migrations-only config', () => {
+    expect(main.ai).toEqual({ binding: 'AI' })
+    expect(main.previews.ai).toEqual({ binding: 'AI' })
+    expect(previewMigrations.ai).toBeUndefined()
+  })
+
   it('keep production and previews on different databases', () => {
     expect(main.d1_databases[0].database_id).not.toBe(main.previews.d1_databases[0].database_id)
   })

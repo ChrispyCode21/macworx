@@ -32,6 +32,9 @@
   ],
   // Passage pictures (SPEC §6.10, worker/image.ts), uploaded by the owner by hand.
   "r2_buckets": [{ "binding": "PASSAGE_IMAGES", "bucket_name": "macworx-prod" }],
+  // Spoken clips of the spelling words (SPEC §6.11, worker/audio.ts), made with Workers AI and kept under `words/`
+  // in the bucket above.
+  "ai": { "binding": "AI" },
   // PR preview URLs (`wrangler preview`). Bindings don't carry over, and previews must never
   // touch production data, so they get their own database.
   "previews": {
@@ -44,6 +47,7 @@
     ],
     // Previews read their own pictures bucket, not production's.
     "r2_buckets": [{ "binding": "PASSAGE_IMAGES", "bucket_name": "macworx-preview" }],
+    "ai": { "binding": "AI" },
     "d1_databases": [
       {
         "binding": "DB",

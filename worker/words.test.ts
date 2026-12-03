@@ -209,6 +209,7 @@ describe('PATCH /api/parent/words/:id', () => {
       sentence: 'Pick a colour.',
       alternates: ['color'],
       grade: 1,
+      audio: null,
     })
     expect((await edit({ alternates: [] })).body.word.alternates).toEqual([])
     expect((await edit({ grade: null })).body.word.grade).toBeNull()
@@ -360,5 +361,136 @@ describe('DELETE /api/parent/words/:id', () => {
     await call('DELETE', `/api/parent/words/${await idOf('again')}`)
     expect((await add({ word: 'again' })).body).toEqual({ added: 1, skipped: 0 })
     expect((await t.call('DELETE', '/api/parent/words/1', { key: null })).status).toBe(401)
+  })
+})
+
+describe('the clip of a word (SPEC §6.11)', () => {
+  let deleted: string[]
+  let failDelete: boolean
+  beforeEach(() => {
+    deleted = []
+    failDelete = false
+    t.env.PASSAGE_IMAGES = {
+      async delete(key: string) {
+        if (failDelete) throw new Error('r2 down')
+        deleted.push(key)
+      },
+    } as unknown as R2Bucket
+  })
+  const withClip = async (word = 'friend') => {
+    await add({ word, sentence: 'A good friend.', alternates: ['frend'], grade: 1 })
+    const id = await idOf(word)
+    await t.db.prepare('UPDATE words SET audio = ? WHERE id = ?').bind('words/abc.mp3', id).run()
+    return id
+  }
+  const audioOf = async (id: number) =>
+    (await t.db.prepare('SELECT audio FROM words WHERE id = ?').bind(id).first<{ audio: string | null }>())!
+      .audio
+
+  it('shows audio in the list and in the PATCH answer', async () => {
+    const id = await withClip()
+    await add({ word: 'plain' })
+    const list = (await call('GET', '/api/parent/words')).body.words
+    expect(list.map((w: any) => [w.word, w.audio])).toEqual([
+      ['friend', 'words/abc.mp3'],
+      ['plain', null],
+    ])
+    expect((await call('PATCH', `/api/parent/words/${id}`, { grade: 2 })).body.word.audio).toBe(
+      'words/abc.mp3',
+    )
+  })
+
+  it('E30: a new word or sentence removes the name and the file; alternates or grade alone keep them', async () => {
+    const id = await withClip()
+    const edit = (body: unknown) => call('PATCH', `/api/parent/words/${id}`, body)
+    await edit({ alternates: [] })
+    await edit({ grade: 5 })
+    await edit({ sentence: 'A good friend.' })
+    expect([await audioOf(id), deleted]).toEqual(['words/abc.mp3', []])
+    const changed = await edit({ sentence: 'My friend.' })
+    expect(changed.body.word.audio).toBeNull()
+    expect([await audioOf(id), deleted]).toEqual([null, ['words/abc.mp3']])
+
+    const other = await withClip('other')
+    expect((await call('PATCH', `/api/parent/words/${other}`, { word: 'Others' })).body.word.audio).toBeNull()
+    expect([await audioOf(other), deleted]).toEqual([null, ['words/abc.mp3', 'words/abc.mp3']])
+  })
+
+  it('E31: deleting a word deletes its file', async () => {
+    const id = await withClip()
+    expect((await call('DELETE', `/api/parent/words/${id}`)).status).toBe(200)
+    expect(deleted).toEqual(['words/abc.mp3'])
+    await add({ word: 'plain' })
+    await call('DELETE', `/api/parent/words/${await idOf('plain')}`)
+    expect(deleted).toEqual(['words/abc.mp3'])
+  })
+
+  /** The Worker's database, with `prepare` or `batch` replaced so another write lands in the middle of a request. */
+  const meddle = (over: (db: D1Database) => Partial<D1Database>) => {
+    const real = t.db
+    const replaced = over(real)
+    t.env.DB = new Proxy(real, {
+      get: (target, prop) => {
+        const value = (replaced as any)[prop] ?? (target as any)[prop]
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+  }
+
+  it('E30: a clip saved after the PATCH read the word is cleared when the PATCH puts the old sentence back', async () => {
+    const id = await withClip()
+    meddle((db) => ({
+      prepare: (sql: string) => {
+        if (!sql.startsWith('SELECT id FROM words WHERE key')) return db.prepare(sql)
+        return {
+          bind: (...args: unknown[]) => ({
+            first: async () => {
+              await db
+                .prepare("UPDATE words SET sentence = 'Changed.', audio = 'words/changed.mp3' WHERE id = ?")
+                .bind(id)
+                .run()
+              return db
+                .prepare(sql)
+                .bind(...args)
+                .first()
+            },
+          }),
+        } as unknown as D1PreparedStatement
+      },
+    }))
+    const saved = await call('PATCH', `/api/parent/words/${id}`, { sentence: 'A good friend.' })
+    expect([saved.status, saved.body.word.audio]).toEqual([200, null])
+    expect([await audioOf(id), deleted]).toEqual([null, ['words/changed.mp3']])
+  })
+
+  it('E31: a clip saved just before the delete is written is removed with the word', async () => {
+    const id = await withClip()
+    meddle((db) => ({
+      batch: (async (statements: D1PreparedStatement[]) => {
+        await db.prepare("UPDATE words SET audio = 'words/late.mp3' WHERE id = ?").bind(id).run()
+        return db.batch(statements)
+      }) as D1Database['batch'],
+    }))
+    expect((await call('DELETE', `/api/parent/words/${id}`)).status).toBe(200)
+    expect(deleted).toEqual(['words/late.mp3'])
+  })
+
+  it('a file another word row holds is not removed', async () => {
+    const first = await withClip()
+    const second = await withClip('other')
+    await call('PATCH', `/api/parent/words/${first}`, { sentence: 'New.' })
+    expect(deleted).toEqual([])
+    await call('DELETE', `/api/parent/words/${second}`)
+    expect(deleted).toEqual(['words/abc.mp3'])
+  })
+
+  it('a file that will not delete does not fail the save or the delete', async () => {
+    failDelete = true
+    const id = await withClip()
+    const saved = await call('PATCH', `/api/parent/words/${id}`, { word: 'friends' })
+    expect([saved.status, saved.body.word.audio]).toEqual([200, null])
+    await t.db.prepare('UPDATE words SET audio = ? WHERE id = ?').bind('words/abc.mp3', id).run()
+    expect((await call('DELETE', `/api/parent/words/${id}`)).status).toBe(200)
+    expect(await stored()).toEqual([])
   })
 })

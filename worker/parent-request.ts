@@ -8,8 +8,10 @@ export interface ParentRequest {
   db: D1Database
   email: string
   now: Date
-  /** The passage pictures (R2); missing when the Worker has no bucket. */
+  /** The passage pictures and, under `words/`, the spelling words' clips (R2); missing when the Worker has no bucket. */
   bucket?: R2Bucket
+  /** Workers AI, which makes the clips; missing when the Worker has no binding. */
+  ai?: Ai
   /** Path parameters, e.g. { id } for /api/parent/devices/:id. */
   params: Record<string, string>
 }
