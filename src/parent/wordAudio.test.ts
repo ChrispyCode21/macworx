@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest'
+import { COPY } from '../copy'
+import type { ParentResult } from './api'
+import { AUDIO_MISSES_IN_A_ROW, createClipRun, idsToClip } from './wordAudio'
+import type { ClipRunState } from './wordAudio'
+import type { WordItem } from './wordList'
+
+const word = (id: number, w: string, audio: string | null = null): WordItem => ({
+  id,
+  word: w,
+  sentence: '',
+  alternates: [],
+  grade: null,
+  audio,
+})
+const words = (count: number) => Array.from({ length: count }, (_, i) => word(i + 1, `w${i + 1}`))
+
+type Answer = ParentResult<unknown>
+const ok: Answer = { ok: true, body: { audio: 'words/a.mp3' } }
+const no = (error: string): Answer => ({ ok: false, status: 400, error })
+
+type ListAnswer = ParentResult<{ words: WordItem[] }>
+const listed = (items: WordItem[]): ListAnswer => ({ ok: true, body: { words: items } })
+
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/** A run whose reads and calls wait until the test answers them. */
+function harness() {
+  const reads: ((answer: ListAnswer) => void)[] = []
+  const calls: { id: number; answer: (answer: Answer) => void }[] = []
+  const states: ClipRunState[] = []
+  const run = createClipRun({
+    list: () => new Promise<ListAnswer>((resolve) => reads.push(resolve)),
+    make: (id) => new Promise<Answer>((answer) => calls.push({ id, answer })),
+    onChange: (state) => states.push(state),
+  })
+  return {
+    run,
+    calls,
+    asked: () => calls.map((c) => c.id),
+    state: () => states.at(-1),
+    lines: () => {
+      const last = states.at(-1)
+      return last?.status === 'ended' ? last.lines.map((l) => l.text) : null
+    },
+    read: async (answer: ListAnswer, at = reads.length - 1) => {
+      reads[at]!(answer)
+      await settle()
+    },
+    answer: async (answer: Answer) => {
+      calls.at(-1)!.answer(answer)
+      await settle()
+    },
+  }
+}
+
+/** Presses the button on a list and answers its calls in turn. */
+async function pressed(list: WordItem[], ...answers: Answer[]) {
+  const h = harness()
+  h.run.makeMissing()
+  await h.read(listed(list))
+  for (const answer of answers) await h.answer(answer)
+  return h
+}
+
+describe('idsToClip', () => {
+  const list = [word(1, 'friend'), word(2, 'because', 'words/b.mp3'), word(3, "don't"), word(4, 'their')]
+
+  it('takes only the words with no clip', () => {
+    expect(idsToClip(list)).toEqual([1, 3, 4])
+  })
+
+  it('after a save takes only the words sent, matched by the key the Worker uses', () => {
+    const sent = [{ word: ' Friend ' }, { word: 'because' }, { word: 'don’t' }]
+    expect(idsToClip(list, sent)).toEqual([1, 3])
+  })
+})
+
+describe('createClipRun', () => {
+  it('reads the list, then makes one clip at a time with the progress, and says how many were made', async () => {
+    const h = harness()
+    h.run.makeMissing()
+    expect(h.state()).toEqual({ status: 'checking' })
+    await h.read(listed(words(2)))
+    expect(h.asked()).toEqual([1])
+    expect(h.state()).toEqual({ status: 'making', n: 1, total: 2 })
+    await h.answer(ok)
+    expect(h.asked()).toEqual([1, 2])
+    expect(h.state()).toEqual({ status: 'making', n: 2, total: 2 })
+    await h.answer(ok)
+    expect(h.lines()).toEqual(['Audio made for 2 words.'])
+  })
+
+  it('lets a save join a run under way, asking for each word once and never two at a time', async () => {
+    const h = harness()
+    h.run.makeMissing()
+    await h.read(listed(words(2)))
+    h.run.afterSave([{ word: 'w1' }, { word: 'w2' }, { word: 'w3' }])
+    await h.read(listed(words(3)))
+    expect(h.asked()).toEqual([1])
+    expect(h.state()).toEqual({ status: 'making', n: 1, total: 3 })
+    for (let i = 0; i < 3; i++) await h.answer(ok)
+    expect(h.asked()).toEqual([1, 2, 3])
+    expect(h.lines()).toEqual([COPY.audioMade(3)])
+  })
+
+  it('asks again for a word edited during its own call, and does not count the earlier answer', async () => {
+    const h = await pressed(words(1))
+    h.run.afterEdit(word(1, 'w1'))
+    expect(h.asked()).toEqual([1])
+    await h.answer(no('busy'))
+    expect(h.asked()).toEqual([1, 1])
+    await h.answer(ok)
+    expect(h.lines()).toEqual([COPY.audioMade(1)])
+  })
+
+  it('does not ask again for a word a list read still shows without the clip made since', async () => {
+    const h = await pressed(words(2))
+    h.run.afterSave(words(2))
+    await h.answer(ok)
+    await h.answer(ok)
+    // The run waits for the read before it closes.
+    expect(h.state()).toEqual({ status: 'checking' })
+    await h.read(listed(words(2)))
+    expect(h.asked()).toEqual([1, 2])
+    expect(h.lines()).toEqual([COPY.audioMade(2)])
+  })
+
+  it('counts a word that got no clip as still needing one', async () => {
+    for (const error of ['speech_failed', 'server', 'something_else', 'busy']) {
+      const h = await pressed(words(2), no(error), ok)
+      expect(h.lines(), error).toEqual([COPY.audioStillNeed(1)])
+    }
+  })
+
+  it('leaves a word that is gone out of the total and does not mention it', async () => {
+    const h = await pressed(words(2), no('unknown_word'))
+    expect(h.state()).toEqual({ status: 'making', n: 1, total: 1 })
+    await h.answer(ok)
+    expect(h.lines()).toEqual([COPY.audioMade(1)])
+  })
+
+  it('stops after 3 words in a row with no clip, with no 4th call', async () => {
+    expect(AUDIO_MISSES_IN_A_ROW).toBe(3)
+    const miss = no('speech_failed')
+    const h = await pressed(words(5), miss, no('unknown_word'), no('busy'), miss, miss)
+    expect(h.asked()).toEqual([1, 2, 3, 4, 5])
+    const stopped = await pressed(words(5), miss, miss, miss)
+    expect(stopped.asked()).toEqual([1, 2, 3])
+    expect(stopped.lines()).toEqual([COPY.audioStillNeed(5)])
+  })
+
+  it('starts the count of misses again after a clip is made', async () => {
+    const miss = no('speech_failed')
+    const h = await pressed(words(6), miss, miss, ok, miss, miss)
+    expect(h.asked()).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('stops at once when audio is unavailable, offline or signed out, saying why and how many are left', async () => {
+    for (const [error, why] of [
+      ['no_audio', COPY.audioUnavailable],
+      ['offline', COPY.parentOffline],
+      ['signed_out', COPY.parentSignedOut],
+      ['unauthorized', COPY.parentSignedOut],
+    ] as const) {
+      const h = await pressed(words(3), ok, no(error))
+      expect(h.asked(), error).toEqual([1, 2])
+      expect(h.lines(), error).toEqual([why, COPY.audioStillNeed(2)])
+    }
+    expect((await pressed(words(2), no('reloading'))).lines()).toEqual([])
+  })
+
+  it('says every word has audio after the button only', async () => {
+    const all = [word(1, 'w1', 'words/a.mp3')]
+    expect((await pressed(all)).lines()).toEqual(['Every word has audio.'])
+    const saved = harness()
+    saved.run.afterSave(all)
+    await saved.read(listed(all))
+    expect(saved.lines()).toEqual([])
+  })
+
+  it('asks for an edited word only when the edit left it with no clip, without reading the list', () => {
+    const h = harness()
+    h.run.afterEdit(word(1, 'w1', 'words/a.mp3'))
+    expect(h.state()).toBeUndefined()
+    h.run.afterEdit(word(2, 'w2'))
+    expect(h.asked()).toEqual([2])
+  })
+
+  it('words the lines for one word and for more', () => {
+    expect(COPY.audioMade(1)).toBe('Audio made for 1 word.')
+    expect(COPY.audioStillNeed(1)).toBe(
+      '1 word still needs audio. Choose Make missing audio to try again later.',
+    )
+    expect(COPY.audioStillNeed(2)).toBe(
+      '2 words still need audio. Choose Make missing audio to try again later.',
+    )
+  })
+
+  it('says why when the list cannot be read', async () => {
+    for (const [error, lines] of [
+      ['offline', [COPY.parentOffline]],
+      ['signed_out', [COPY.parentSignedOut]],
+      ['server', [COPY.audioUnavailable]],
+      ['reloading', []],
+    ] as const) {
+      const h = harness()
+      h.run.makeMissing()
+      await h.read(no(error) as ListAnswer)
+      expect(h.lines(), error).toEqual(lines)
+    }
+  })
+
+  it('goes on after a read it could not make during a run, and says so at the end', async () => {
+    const h = await pressed(words(1))
+    h.run.afterSave([{ word: 'new' }])
+    await h.read(no('server') as ListAnswer)
+    await h.answer(ok)
+    expect(h.lines()).toEqual([COPY.audioUnavailable])
+  })
+
+  it('after a run ends early, drops its outstanding read and waits for its call before the next one', async () => {
+    const h = await pressed(words(2))
+    h.run.afterSave(words(2))
+    h.run.afterSave(words(2))
+    await h.read(no('offline') as ListAnswer, 2)
+    expect(h.lines()).toEqual([COPY.parentOffline, COPY.audioStillNeed(2)])
+    await h.read(listed(words(2)), 1)
+    expect(h.lines()).toEqual([COPY.parentOffline, COPY.audioStillNeed(2)])
+    h.run.afterEdit(word(3, 'w3'))
+    expect(h.asked()).toEqual([1])
+    await h.answer(ok)
+    expect(h.asked()).toEqual([1, 3])
+    await h.answer(ok)
+    expect(h.lines()).toEqual([COPY.audioMade(1)])
+  })
+})

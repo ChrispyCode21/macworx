@@ -184,6 +184,10 @@ export const listWords = () => parentCall<{ words: WordItem[] }>('/api/parent/wo
 export const editWord = (id: number, fields: { word?: string; sentence?: string; alternates?: string[] }) =>
   parentCall<{ word: WordItem }>(`/api/parent/words/${id}`, { method: 'PATCH', body: JSON.stringify(fields) })
 
+/** Makes a word's clip from its stored word and sentence (SPEC §8). Every call is paid. */
+export const makeWordAudio = (id: number) =>
+  parentCall<{ audio: string }>(`/api/parent/words/${id}/audio`, { method: 'POST' })
+
 export const removeWord = (id: number) =>
   parentCall<{ ok: true }>(`/api/parent/words/${id}`, { method: 'DELETE' })
 

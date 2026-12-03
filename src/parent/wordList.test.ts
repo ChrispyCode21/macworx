@@ -8,6 +8,7 @@ const word = (id: number, w: string, sentence = '', alternates: string[] = []): 
   sentence,
   alternates,
   grade: null,
+  audio: null,
 })
 const words = [
   word(1, 'because'),
