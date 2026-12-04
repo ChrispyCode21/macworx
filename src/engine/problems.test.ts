@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LEVELS, RANGES } from './config'
 import snapshot from './fixed-mix.snapshot.json'
 import {
-  generateAssignment,
+  generateMathAssignment,
   isMix,
   makeProblem,
   pickSizes,
@@ -20,7 +20,7 @@ const line = (p: { operation: Operation; a: number; b: number; answer: number })
   `${p.a} ${SYMBOL[p.operation]} ${p.b} = ${p.answer}`
 /** Every problem of one cell from 1,000 seeds (a one-pick mix gives 20 each). */
 const cell = (operation: Operation, level: Level) =>
-  SEEDS.flatMap((seed) => generateAssignment(seed, [{ operation, level }]))
+  SEEDS.flatMap((seed) => generateMathAssignment(seed, [{ operation, level }]))
 const inRange = (n: number, [min, max]: readonly [number, number]) => n >= min && n <= max
 const M10: Mix = [
   { operation: 'multiplication', level: 'medium' },
@@ -31,7 +31,7 @@ const M10: Mix = [
 describe('generator (SPEC §6.1, §6.2)', () => {
   it('M1: one pick gives 20 problems, all of that operation and level', () => {
     for (const pick of CELLS) {
-      const problems = generateAssignment(7, [pick])
+      const problems = generateMathAssignment(7, [pick])
       expect(problems).toHaveLength(20)
       for (const p of problems) expect([p.operation, p.level]).toEqual([pick.operation, pick.level])
     }
@@ -96,8 +96,8 @@ describe('generator (SPEC §6.1, §6.2)', () => {
   })
 
   it('M8: the same seed and mix, generated twice → identical problems in identical order', () => {
-    expect(generateAssignment(20261017, M10)).toEqual(generateAssignment(20261017, M10))
-    expect(generateAssignment(20261017)).toEqual(generateAssignment(20261017))
+    expect(generateMathAssignment(20261017, M10)).toEqual(generateMathAssignment(20261017, M10))
+    expect(generateMathAssignment(20261017)).toEqual(generateMathAssignment(20261017))
   })
 
   it('M9: two picks give 10 and 10 problems, shuffled together', () => {
@@ -105,7 +105,7 @@ describe('generator (SPEC §6.1, §6.2)', () => {
       { operation: 'addition', level: 'easy' },
       { operation: 'division', level: 'hard' },
     ]
-    const problems = generateAssignment(3, mix)
+    const problems = generateMathAssignment(3, mix)
     expect(problems.filter((p) => p.operation === 'addition')).toHaveLength(10)
     expect(problems.filter((p) => p.operation === 'division')).toHaveLength(10)
     // Not grouped: the first ten aren't all one pick.
@@ -113,11 +113,11 @@ describe('generator (SPEC §6.1, §6.2)', () => {
   })
 
   it('M10: three picks give 7, 7 and 6 problems, the 6 going to the last pick', () => {
-    const problems = generateAssignment(5, M10)
+    const problems = generateMathAssignment(5, M10)
     const count = (operation: Operation) => problems.filter((p) => p.operation === operation).length
     expect([count('multiplication'), count('division'), count('addition')]).toEqual([7, 7, 6])
     // The same picks in another order move the 6.
-    const reordered = generateAssignment(5, [M10[2], M10[0], M10[1]])
+    const reordered = generateMathAssignment(5, [M10[2], M10[0], M10[1]])
     expect(reordered.filter((p) => p.operation === 'addition')).toHaveLength(7)
     expect(reordered.filter((p) => p.operation === 'division')).toHaveLength(6)
   })
@@ -140,7 +140,7 @@ describe('generator (SPEC §6.1, §6.2)', () => {
   })
 
   it('M13: seed 1 with no mix is the fixed mix: 7 addition, 7 subtraction, 6 multiplication', () => {
-    const problems = generateAssignment(1)
+    const problems = generateMathAssignment(1)
     const counts = { addition: 0, subtraction: 0, multiplication: 0, division: 0 }
     for (const p of problems) counts[p.operation]++
     expect(counts).toEqual({ addition: 7, subtraction: 7, multiplication: 6, division: 0 })
@@ -183,7 +183,7 @@ describe('generator (SPEC §6.1, §6.2)', () => {
       return h.toString(16).padStart(8, '0')
     }
     for (const [seed, hash] of Object.entries(snapshot)) {
-      const text = generateAssignment(Number(seed))
+      const text = generateMathAssignment(Number(seed))
         .map((p) => `${p.operation[0]}${p.a},${p.b},${p.answer}`)
         .join(';')
       expect(fnv(text), `seed ${seed}`).toBe(hash)
@@ -193,7 +193,7 @@ describe('generator (SPEC §6.1, §6.2)', () => {
 
   // Saved results carry their mix, so the order of draws on the mix path is as fixed as the fixed mix.
   it('draws a mix in a fixed order: seed 1 with the M10 mix', () => {
-    expect(generateAssignment(1, M10).map(line)).toEqual([
+    expect(generateMathAssignment(1, M10).map(line)).toEqual([
       '748 + 508 = 1256',
       '3 / 1 = 3',
       '1 * 4 = 4',
@@ -218,7 +218,7 @@ describe('generator (SPEC §6.1, §6.2)', () => {
   })
 
   it('the fixed mix picks 3, 4 and 5 digits about equally often, both numbers sharing a count', () => {
-    const problems = SEEDS.flatMap((s) => generateAssignment(s)).filter(
+    const problems = SEEDS.flatMap((s) => generateMathAssignment(s)).filter(
       (p) => p.operation !== 'multiplication',
     )
     for (const d of [3, 4, 5]) {
@@ -231,10 +231,10 @@ describe('generator (SPEC §6.1, §6.2)', () => {
 
   it('rejects seeds that are not whole numbers from 0 to 2^32 − 1, with or without a mix', () => {
     for (const seed of [0.5, -1, 2 ** 32, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => generateAssignment(seed), String(seed)).toThrow(RangeError)
-      expect(() => generateAssignment(seed, M10), String(seed)).toThrow(RangeError)
+      expect(() => generateMathAssignment(seed), String(seed)).toThrow(RangeError)
+      expect(() => generateMathAssignment(seed, M10), String(seed)).toThrow(RangeError)
     }
-    expect(() => generateAssignment('7' as unknown as number)).toThrow(RangeError)
+    expect(() => generateMathAssignment('7' as unknown as number)).toThrow(RangeError)
   })
 
   it('accepts only 1 to 3 different known picks as a mix', () => {
@@ -260,19 +260,19 @@ describe('generator (SPEC §6.1, §6.2)', () => {
     ]
     for (const mix of bad) {
       expect(isMix(mix), JSON.stringify(mix)).toBe(false)
-      expect(() => generateAssignment(1, mix as Mix)).toThrow(RangeError)
+      expect(() => generateMathAssignment(1, mix as Mix)).toThrow(RangeError)
     }
     expect(isMix([add])).toBe(true)
     expect(isMix(M10)).toBe(true)
   })
 
   it('different seeds give different assignments', () => {
-    expect(generateAssignment(1)).not.toEqual(generateAssignment(2))
-    expect(generateAssignment(1, M10)).not.toEqual(generateAssignment(2, M10))
+    expect(generateMathAssignment(1)).not.toEqual(generateMathAssignment(2))
+    expect(generateMathAssignment(1, M10)).not.toEqual(generateMathAssignment(2, M10))
   })
 
   it('shuffles the operations instead of grouping them', () => {
-    const firstSeven = generateAssignment(7).slice(0, 7)
+    const firstSeven = generateMathAssignment(7).slice(0, 7)
     expect(new Set(firstSeven.map((p) => p.operation)).size).toBeGreaterThan(1)
   })
 

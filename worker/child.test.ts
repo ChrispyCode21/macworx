@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { generateAssignment } from '../src/engine'
+import { generateMathAssignment } from '../src/engine'
 import { postResult } from './child'
 import { CHILD2_KEY, createTestDb, migrationStatements, OTHER_KEY } from './test/db'
 
@@ -24,7 +24,7 @@ beforeEach(() => used.clear())
 
 /** Answers for a seed: `correct` right, the rest off by one; `count` answers in all. */
 function answers(seedValue: number, correct = 20, count = 20): number[] {
-  return generateAssignment(seedValue)
+  return generateMathAssignment(seedValue)
     .slice(0, count)
     .map((p, i) => (i < correct ? p.answer : p.answer + 1))
 }
@@ -235,7 +235,7 @@ describe('saving a result with a mix (SPEC §6.8)', () => {
     (await t.db.prepare('SELECT used FROM seeds WHERE seed = ?').bind(s).first<{ used: number }>())?.used ===
     0
   const mixAnswers = (s: number, mix: readonly { operation: string; level: string }[], correct = 20) =>
-    generateAssignment(s, mix as never).map((p, i) => (i < correct ? p.answer : p.answer + 1))
+    generateMathAssignment(s, mix as never).map((p, i) => (i < correct ? p.answer : p.answer + 1))
 
   /** Refuses every body: 400 bad_mix, nothing recorded, the seed still unused, her numbers unchanged. */
   async function refused(mixes: unknown[]) {
@@ -295,7 +295,7 @@ describe('saving a result with a mix (SPEC §6.8)', () => {
 
   it("W10: a mix of 2 picks, 20 answers → re-scored against that seed's 10 + 10 problems and recorded with its mix", async () => {
     const s = await seed()
-    const problems = generateAssignment(s, two)
+    const problems = generateMathAssignment(s, two)
     expect(problems.filter((p) => p.operation === 'division')).toHaveLength(10)
     expect(problems.filter((p) => p.operation === 'multiplication')).toHaveLength(10)
     // 15 right against the mix's problems; against the fixed mix's problems these answers would score far lower.

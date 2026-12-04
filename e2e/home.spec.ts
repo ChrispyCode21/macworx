@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addDays, generateAssignment } from '../src/engine'
+import { addDays, generateMathAssignment } from '../src/engine'
 import { fastClock, skipReadyDelay } from './readyDelay'
 import { startMath } from './mix'
 import { giveSpeech } from './speech'
@@ -69,7 +69,7 @@ const state = (over = {}) => ({
 })
 
 test('Home shows her balance and streak, including results not yet sent', async ({ page }) => {
-  const answers = generateAssignment(1).map((p) => p.answer)
+  const answers = generateMathAssignment(1).map((p) => p.answer)
   await openApp(page, true, {
     'macworx.state': state(),
     'macworx.queue': [{ seed: 1, day: today(), answers }],
@@ -145,7 +145,7 @@ test('the streak bonus shows on the first assignment of the day', PORTRAIT, asyn
 test('the second assignment of the day gets no streak bonus', FULL, async ({ page }) => {
   test.setTimeout(90_000)
   // The first of the day is done and not yet sent: 28 Macaronis, as in the test above.
-  const answers = generateAssignment(31).map((p) => p.answer)
+  const answers = generateMathAssignment(31).map((p) => p.answer)
   await fastClock(page)
   await openApp(page, true, {
     'macworx.state': state(),

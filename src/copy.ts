@@ -1,5 +1,5 @@
 // Every piece of text she sees, in one place (SPEC §4: never-negative wording).
-import { ASSIGNMENT_SIZE, MAX_PICKS, type Grade, type Level, type Operation } from './engine'
+import { MATH_ASSIGNMENT_SIZE, MAX_PICKS, type Grade, type Level, type Operation } from './engine'
 import { formatCalendarDay, formatNumber } from './ui/format'
 
 const MATH_EYEBROW: Record<Operation, string> = {
@@ -31,7 +31,7 @@ const signed = (n: number) => `${n < 0 ? '−' : '+'}${formatNumber(Math.abs(n))
 
 export const COPY = {
   title: 'macworx',
-  startHint: `${ASSIGNMENT_SIZE} problems. Take your time.`,
+  startHint: `${MATH_ASSIGNMENT_SIZE} problems. Take your time.`,
   connectForProblems: 'Connect to Wi-Fi to get more problems!',
   progress: (n: number, total: number) => `Problem ${n} of ${total}`,
   leave: 'Done for now',
@@ -127,10 +127,10 @@ export const COPY = {
   mixEmptyTitle: 'Pick something to start',
   mixEmptyLine: 'Tap a problem that looks fun.',
   mixProblems: (n: number) => `${formatNumber(n)} problems`,
-  mixTotal: `${ASSIGNMENT_SIZE} problems`,
+  mixTotal: `${MATH_ASSIGNMENT_SIZE} problems`,
   mixTogether: 'Mixed together into one practice.',
   mixEarn: (n: number) => `Earn up to ${macaronis(n)}.`,
-  mixStart: `Start ${ASSIGNMENT_SIZE} problems`,
+  mixStart: `Start ${MATH_ASSIGNMENT_SIZE} problems`,
   /** A cell's accessible name: the sample problem, then what it is. */
   mixCell: (problem: string, operation: Operation, level: Level) =>
     `${problem}, ${OPERATION_NAME[operation]}, ${LEVEL_NAME[level]}`,

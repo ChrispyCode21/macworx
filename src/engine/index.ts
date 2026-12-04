@@ -1,7 +1,7 @@
 // The question engine's public API (SPEC §8). Pure TypeScript, shared by the app and the Worker.
 export {
-  ASSIGNMENT,
-  ASSIGNMENT_SIZE,
+  MATH_ASSIGNMENT,
+  MATH_ASSIGNMENT_SIZE,
   GENERATOR,
   GRADES,
   LEVELS,
@@ -27,7 +27,7 @@ export {
   type PayoutInput,
 } from './payout'
 export {
-  generateAssignment,
+  generateMathAssignment,
   isMix,
   makeProblem,
   pickSizes,

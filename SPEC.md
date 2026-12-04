@@ -596,7 +596,7 @@ Unless stated, her state is balance 0, streak 0 and no last counted day, the lis
 
 The question engine is pure TypeScript: no React, no `fetch`, no D1, no clock and no `Math.random`. Randomness comes from the seed, and dates are passed in. It exposes:
 
-- `generateAssignment(seed, mix)`: the 20 problems of §6.2 for a mix of 1 to 3 picks, `{ operation, level }`; with no mix, the fixed mix of §6.1.
+- `generateMathAssignment(seed, mix)`: the 20 problems of §6.2 for a mix of 1 to 3 picks, `{ operation, level }`; with no mix, the fixed mix of §6.1.
 - `checkAnswer(problem, answer)`: §6.3.
 - `nextStreak(state, today)`: the streak after finishing an assignment today, and whether it was the first of the day (§6.5).
 - `payout(result)`: base, accuracy bonus, streak bonus and total for a finished assignment of any kind, from its correct answers and its size (§6.4).
