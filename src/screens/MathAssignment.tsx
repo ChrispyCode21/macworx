@@ -1,13 +1,5 @@
 import { useMemo, useState } from 'react'
-import {
-  answerValue,
-  boxCount,
-  deleteDigit,
-  entryFor,
-  nextBox,
-  shownDigits,
-  typeDigit,
-} from '../assignment/answer'
+import { answerValue, boxCount, deleteDigit, entryFor, nextBox, shownDigits, typeDigit } from '../math/answer'
 import { NumberPad } from '../components/NumberPad'
 import { StackedProblem } from '../components/StackedProblem'
 import { COPY } from '../copy'

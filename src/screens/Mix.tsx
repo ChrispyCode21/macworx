@@ -11,7 +11,7 @@ import { formatNumber, operatorSymbol } from '../ui/format'
 interface Props {
   /** The picks she starts with: the mix she just did, when Do another one found no seeds (SPEC §6.8). */
   initial?: MixOf
-  /** The mix of the last assignment she started on this iPad; none, no "Same as last time". */
+  /** The mix of the last math assignment she started on this iPad; none, no "Same as last time". */
   lastMix: MixOf | null
   /** "Earn up to X Macaronis" (SPEC §6.4). */
   earn: number
