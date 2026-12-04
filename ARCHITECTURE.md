@@ -32,15 +32,21 @@ How macworx is built. SPEC.md says what it does; this file covers only what exis
 
 | File | What it does |
 |---|---|
+| `index.ts` | The public API: re-exports only. |
 | `config.ts` | The one config module: payout values, grade cutoffs, assignment shape, the fixed mix's ranges (`GENERATOR`), the mix ranges by operation and level (`RANGES`, with `LEVELS` and `MAX_PICKS`) and the reward menu (each reward has an id, a name and a price). |
 | `random.ts` | A seeded generator (mulberry32). |
 | `problems.ts` | `generateAssignment(seed, mix?)`: 20 shuffled problems; the same seed and mix always give the same assignment, so the Worker can regenerate and re-score it. A `Mix` is 1 to 3 distinct `Pick`s (`{ operation, level }`, `isMix` checks one); with none, the old fixed mix (7 addition, 7 subtraction, 6 multiplication) runs its original code untouched, since saved results are re-scored from the seed (`fixed-mix.snapshot.json` pins 403 seeds of it as hashes). A mix draws each pick's share in pick order (`pickSizes(picks)`: 20 split evenly, leftovers to the earliest picks; the mix screen shows the same numbers), first number then second from `RANGES`, then shuffles with the same generator; a division draws divisor and answer, and the dividend is their product. Mix problems carry their `level`. `makeProblem` computes an answer. |
 | `score.ts` | `checkAnswer`: a whole number equal to the computed answer. |
 | `streak.ts` | `nextStreak(state, today)`: dates come in as `YYYY-MM-DD` strings and are compared as day numbers, with no `Date` object or clock. |
 | `payout.ts` | `payout`: base (the correct answers scaled to 20 by the result's size, so a math or reading result alike), accuracy bonus from the base, streak bonus and total, all whole-number math. |
+| `choice.ts` | `checkChoice`: whether the choice she picked is the right one, both as indexes into the choices. |
 | `reading.ts` | `scoreReading`: how many of a passage's questions she got right. |
+| `passage.ts` | `parsePassageJson` and `checkPassage` (the rules for a pasted reading passage, with plain-language problems), `tooLong` (its size limit) and `PASSAGE_LIMITS`. |
+| `picture.ts` | What a passage picture may be: `pictureType` (PNG, JPEG or WebP, told by the first bytes) and `pictureProblem` (empty, too big or the wrong type), with `MAX_PICTURE` and `PICTURE_HEAD`. |
 | `spelling.ts` | `checkSpelling` and `scoreSpelling`: her typing against a word and its alternates (trimmed, capitals ignored, curly apostrophes and accent forms read the same). `payout.ts` also has `spellingPayout`: 1 Macaroni per correct word, never scaled. |
 | `words.ts` | `parseWords` (a pasted list into entries) and `checkWord` (the rules for one word, its alternates and its sentence, with plain-language problems). `SPELLING` in `config.ts` holds the 20 words and the length limits. |
+| `dictionary.ts` | `wordAdvice`: what the US and UK dictionaries say about a word (SPEC §6.11), as advice only. The caller passes in both as a `Lookup`. |
+| `speech.ts` | `speechText`: the text a word's clip is spoken from, the word and then its sentence (SPEC §6.11). |
 | `grade.ts` | `grade`: the grade from the cutoffs in `config.ts`. |
 
 Each file's tests sit beside it, named with their SPEC §7 IDs.
