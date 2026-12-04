@@ -3,8 +3,8 @@ import { PAYOUT, SPELLING } from './config'
 
 export interface PayoutInput {
   correct: number
-  /** The size of the assignment: 20 problems, or a passage's question count. */
-  problemCount: number
+  /** How many answers the assignment asks for: math problems, a passage's questions or spelling words. */
+  size: number
   /** From nextStreak: whether this is her first finished assignment of the day. */
   firstOfDay: boolean
   /** The streak after nextStreak has counted today. */
@@ -19,16 +19,16 @@ export interface Payout {
   total: number
 }
 
-function validate({ correct, problemCount, firstOfDay, streak }: PayoutInput) {
+function validate({ correct, size, firstOfDay, streak }: PayoutInput) {
   const valid =
-    [correct, problemCount, streak].every(Number.isInteger) &&
-    problemCount >= 1 &&
+    [correct, size, streak].every(Number.isInteger) &&
+    size >= 1 &&
     correct >= 0 &&
-    correct <= problemCount &&
+    correct <= size &&
     streak >= 0 &&
     // Strictly a boolean, so a "false" string from a request body can't pay the streak bonus.
     typeof firstOfDay === 'boolean'
-  if (!valid) throw new RangeError(`Invalid result: ${correct} of ${problemCount}, streak ${streak}`)
+  if (!valid) throw new RangeError(`Invalid result: ${correct} of ${size}, streak ${streak}`)
 }
 
 /** The bonuses and the minimum on top of a base, the same for every kind of assignment (§6.4). */
@@ -42,8 +42,8 @@ function settle(base: number, { firstOfDay, streak }: PayoutInput): Payout {
 
 export function payout(input: PayoutInput): Payout {
   validate(input)
-  // The correct answers scaled to a 20-problem assignment, rounded down (§6.4).
-  const base = Math.floor((input.correct * PAYOUT.perCorrect * PAYOUT.baseScale) / input.problemCount)
+  // The correct answers scaled to a size of 20, rounded down (§6.4).
+  const base = Math.floor((input.correct * PAYOUT.perCorrect * PAYOUT.baseScale) / input.size)
   return settle(base, input)
 }
 
@@ -51,27 +51,26 @@ export function payout(input: PayoutInput): Payout {
 export function spellingPayout(input: PayoutInput): Payout {
   validate(input)
   // A list is 20 words at most (§6.2), so the unscaled base can't pass the 20 a full assignment pays.
-  if (input.problemCount > SPELLING.words)
-    throw new RangeError(`Invalid spelling result: ${input.problemCount} words, at most ${SPELLING.words}`)
+  if (input.size > SPELLING.words)
+    throw new RangeError(`Invalid spelling result: ${input.size} words, at most ${SPELLING.words}`)
   return settle(input.correct * PAYOUT.perCorrect, input)
 }
 
 export interface LeftEarlyInput {
   correct: number
-  /** Problems she answered before leaving: fewer than all of them, or it's a finished assignment. */
+  /** How many she answered before leaving: fewer than all of them, or it's a finished assignment. */
   answered: number
-  problemCount: number
+  size: number
 }
 
 /** An assignment she leaves early pays the base only: no bonuses and no minimum (§6.4). */
-export function leftEarlyPayout({ correct, answered, problemCount }: LeftEarlyInput): Payout {
+export function leftEarlyPayout({ correct, answered, size }: LeftEarlyInput): Payout {
   const valid =
-    [correct, answered, problemCount].every(Number.isInteger) &&
+    [correct, answered, size].every(Number.isInteger) &&
     correct >= 0 &&
     correct <= answered &&
-    answered < problemCount
-  if (!valid)
-    throw new RangeError(`Invalid early result: ${correct} of ${answered} answered of ${problemCount}`)
+    answered < size
+  if (!valid) throw new RangeError(`Invalid early result: ${correct} of ${answered} answered of ${size}`)
   const base = correct * PAYOUT.perCorrect
   return { base, accuracyBonus: 0, streakBonus: 0, total: base }
 }

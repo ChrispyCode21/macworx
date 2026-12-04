@@ -4,7 +4,7 @@ import { leftEarlyPayout, payout } from './payout'
 import { addDays, nextStreak } from './streak'
 
 // SPEC §7.P. "Not first of the day" means no streak bonus applies.
-const notFirst = (correct: number) => payout({ correct, problemCount: 20, firstOfDay: false, streak: 3 })
+const notFirst = (correct: number) => payout({ correct, size: 20, firstOfDay: false, streak: 3 })
 
 describe('payout (SPEC §6.4)', () => {
   it('P1: 20 correct, not first of the day → 24', () => {
@@ -20,7 +20,7 @@ describe('payout (SPEC §6.4)', () => {
   })
 
   it('P4: 20 correct, first of the day, 7-day streak → 31', () => {
-    expect(payout({ correct: 20, problemCount: 20, firstOfDay: true, streak: 7 })).toEqual({
+    expect(payout({ correct: 20, size: 20, firstOfDay: true, streak: 7 })).toEqual({
       base: 20,
       accuracyBonus: 4,
       streakBonus: 7,
@@ -41,7 +41,7 @@ describe('payout (SPEC §6.4)', () => {
   })
 
   it('P8: 0 correct, first of the day, 3-day streak → 3', () => {
-    expect(payout({ correct: 0, problemCount: 20, firstOfDay: true, streak: 3 })).toEqual({
+    expect(payout({ correct: 0, size: 20, firstOfDay: true, streak: 3 })).toEqual({
       base: 0,
       accuracyBonus: 0,
       streakBonus: 3,
@@ -53,16 +53,16 @@ describe('payout (SPEC §6.4)', () => {
     expect(() => notFirst(21)).toThrow(RangeError)
     expect(() => notFirst(-1)).toThrow(RangeError)
     expect(() => notFirst(2.5)).toThrow(RangeError)
-    expect(() => payout({ correct: 0, problemCount: 0, firstOfDay: false, streak: 0 })).toThrow(RangeError)
-    expect(() => payout({ correct: 5, problemCount: 20, firstOfDay: true, streak: -1 })).toThrow(RangeError)
+    expect(() => payout({ correct: 0, size: 0, firstOfDay: false, streak: 0 })).toThrow(RangeError)
+    expect(() => payout({ correct: 5, size: 20, firstOfDay: true, streak: -1 })).toThrow(RangeError)
     const firstOfDay = 'false' as unknown as boolean
-    expect(() => payout({ correct: 5, problemCount: 20, firstOfDay, streak: 3 })).toThrow(RangeError)
+    expect(() => payout({ correct: 5, size: 20, firstOfDay, streak: 3 })).toThrow(RangeError)
   })
 })
 
 describe('reading payout (SPEC §6.4, §7.L)', () => {
-  const reading = (correct: number, problemCount: number, firstOfDay = false, streak = 0) =>
-    payout({ correct, problemCount, firstOfDay, streak })
+  const reading = (correct: number, size: number, firstOfDay = false, streak = 0) =>
+    payout({ correct, size, firstOfDay, streak })
 
   it('L1: 4 of 4, first of the day, streak 1 → 25, Excellent', () => {
     expect(reading(4, 4, true, 1)).toEqual({ base: 20, accuracyBonus: 4, streakBonus: 1, total: 25 })
@@ -130,7 +130,7 @@ describe('reading payout (SPEC §6.4, §7.L)', () => {
 describe('leaving early (SPEC §6.4)', () => {
   // Leaving early pays the base only, whatever the streak or time of day, so there's nothing else to pass.
   it('P9: left after 8 problems, 7 correct → base only, 7', () => {
-    expect(leftEarlyPayout({ correct: 7, answered: 8, problemCount: 20 })).toEqual({
+    expect(leftEarlyPayout({ correct: 7, answered: 8, size: 20 })).toEqual({
       base: 7,
       accuracyBonus: 0,
       streakBonus: 0,
@@ -139,7 +139,7 @@ describe('leaving early (SPEC §6.4)', () => {
   })
 
   it('P10: left after 3 problems, 0 correct → 0, no minimum', () => {
-    expect(leftEarlyPayout({ correct: 0, answered: 3, problemCount: 20 })).toEqual({
+    expect(leftEarlyPayout({ correct: 0, answered: 3, size: 20 })).toEqual({
       base: 0,
       accuracyBonus: 0,
       streakBonus: 0,
@@ -155,9 +155,8 @@ describe('leaving early (SPEC §6.4)', () => {
       [500, 3],
       [5, 20], // all 20 answered is a finished assignment, not leaving early
     ])
-      expect(
-        () => leftEarlyPayout({ correct, answered, problemCount: 20 }),
-        `${correct}/${answered}`,
-      ).toThrow(RangeError)
+      expect(() => leftEarlyPayout({ correct, answered, size: 20 }), `${correct}/${answered}`).toThrow(
+        RangeError,
+      )
   })
 })

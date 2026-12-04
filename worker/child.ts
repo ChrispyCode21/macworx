@@ -218,12 +218,12 @@ export function settleFinished({
 }) {
   const gradeLabel = grade(correct, size)
   if (clockWrong) {
-    const earned = pay({ correct, problemCount: size, firstOfDay: false, streak: child.streak })
+    const earned = pay({ correct, size, firstOfDay: false, streak: child.streak })
     return { earned, streak: child.streak, lastDay: child.last_day, gradeLabel }
   }
   const streakDay = child.last_day && dayNumber(day) < dayNumber(child.last_day) ? child.last_day : day
   const next = nextStreak({ streak: child.streak, lastDay: child.last_day }, streakDay)
-  const earned = pay({ correct, problemCount: size, firstOfDay: next.firstOfDay, streak: next.streak })
+  const earned = pay({ correct, size, firstOfDay: next.firstOfDay, streak: next.streak })
   return { earned, streak: next.streak, lastDay: next.lastDay, gradeLabel }
 }
 
@@ -273,7 +273,7 @@ export async function postResult({ request, db, device, childId, now }: ChildReq
         correct,
         size: answered,
       }))
-    else earned = leftEarlyPayout({ correct, answered, problemCount: ASSIGNMENT_SIZE })
+    else earned = leftEarlyPayout({ correct, answered, size: ASSIGNMENT_SIZE })
 
     // One transaction: the child update applies only if nobody wrote since we read, and the other two
     // statements apply only if it did (they check for this write's new revision).
