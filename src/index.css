@@ -2918,6 +2918,13 @@ p {
   gap: var(--space-12);
   margin-bottom: var(--space-14);
 }
+/* The clip run's line (AudioLine): two messages keep apart, and in the dialog it keeps clear of the list. */
+.live-region > .safeguard + .safeguard {
+  margin-top: var(--space-8);
+}
+.dialog > .live-region:not(:empty) {
+  margin-bottom: var(--space-14);
+}
 .edit-list {
   display: flex;
   flex-direction: column;

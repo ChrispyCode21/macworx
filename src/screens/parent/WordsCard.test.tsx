@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { COPY } from '../../copy'
 import { WordsCard } from './WordsCard'
+import type { WordAudio } from './useWordAudio'
 import type { WordsForm } from './useWordsForm'
 
 const form = (over: Partial<WordsForm> = {}): WordsForm => ({
@@ -17,7 +18,14 @@ const form = (over: Partial<WordsForm> = {}): WordsForm => ({
   removeAlternate: () => {},
   ...over,
 })
-const render = (over: Partial<WordsForm> = {}) => renderToStaticMarkup(<WordsCard form={form(over)} />)
+const audio = (state: WordAudio['state'] = { status: 'idle' }): WordAudio => ({
+  state,
+  afterSave: () => {},
+  afterEdit: () => {},
+  makeMissing: () => {},
+})
+const render = (over: Partial<WordsForm> = {}, state?: WordAudio['state']) =>
+  renderToStaticMarkup(<WordsCard form={form(over)} audio={audio(state)} />)
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/'/g, '&#x27;').replace(/"/g, '&quot;')
 
 describe('WordsCard', () => {
@@ -85,6 +93,36 @@ describe('WordsCard', () => {
       advice: [{ word: 'xqzt', advice: { kind: 'neither' }, added: false }],
     })
     expect(saveable).not.toMatch(/<button[^>]*disabled=""[^>]*>Save word list/)
+  })
+
+  it('has Make missing audio after Edit list, which waits while a run is checking or making', () => {
+    const off = /<button[^>]*disabled=""[^>]*>Make missing audio/
+    const idle = render()
+    expect(idle.indexOf(`>${COPY.wordsEdit}<`)).toBeLessThan(idle.indexOf(COPY.audioMake))
+    expect(idle).not.toMatch(off)
+    const checking = render({}, { status: 'checking' })
+    expect(checking).toMatch(off)
+    expect(checking).toContain(COPY.audioChecking)
+    const making = render({}, { status: 'making', n: 2, total: 3 })
+    expect(making).toMatch(off)
+    expect(making).toContain('Making audio: 2 of 3…')
+  })
+
+  it('shows how a clip run ended, under the button, in a status region', () => {
+    const html = render(
+      {},
+      {
+        status: 'ended',
+        lines: [
+          { tone: 'warn', text: COPY.audioUnavailable },
+          { tone: 'info', text: COPY.audioStillNeed(2) },
+        ],
+      },
+    )
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Make missing audio/)
+    expect(html).toContain('role="status"')
+    expect(html.indexOf(COPY.audioMake)).toBeLessThan(html.indexOf(escaped(COPY.audioUnavailable)))
+    expect(html).toContain('2 words still need audio.')
   })
 
   it('says how many words were added and how many were already there, and shows Saving… while one is sent', () => {

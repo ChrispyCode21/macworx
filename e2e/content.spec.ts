@@ -46,6 +46,7 @@ async function api(page: Page, save: { status: number; json: unknown } = { statu
       '/api/parent/log': { entries: [] },
       '/api/parent/devices': { devices: [] },
       '/api/parent/passages': { passages: [] },
+      '/api/parent/words': { words: [] },
     }
     return route.fulfill({ json: answers[url.pathname] })
   })
@@ -155,6 +156,8 @@ test('a save in flight is sent once, keeps what is typed meanwhile, and a refuse
   let refuse = false
   await api(page)
   await page.route('/api/parent/words', async (route) => {
+    // The list read for the clips after the save.
+    if (route.request().method() === 'GET') return route.fallback()
     requests.push(route.request().postDataJSON())
     await gate
     return refuse

@@ -12,6 +12,8 @@ import { Dialog } from '../../ui/Dialog'
 import { LiveRegion } from '../../ui/LiveRegion'
 import { Safeguard } from '../../ui/Safeguard'
 import { TextField } from '../../ui/TextField'
+import { AudioLine } from './AudioLine'
+import type { WordAudio } from './useWordAudio'
 
 /** What a failed edit or delete shows. While the page reloads for a sign-in, nothing. */
 function failure(result: Extract<ParentResult<unknown>, { ok: false }>): string | null {
@@ -27,10 +29,12 @@ function failure(result: Extract<ParentResult<unknown>, { ok: false }>): string 
 /** One word that is being edited: its three boxes, with Save and Cancel. */
 function EditRow({
   word,
+  afterEdit,
   onSaved,
   onCancel,
 }: {
   word: WordItem
+  afterEdit: WordAudio['afterEdit']
   onSaved: (word: WordItem) => void
   onCancel: () => void
 }) {
@@ -51,6 +55,8 @@ function EditRow({
     const result = await editWord(word.id, entry)
     setSaving(false)
     if (!result.ok) return setProblem(failure(result))
+    // Even when the dialog was closed meanwhile: the run is the Portal's.
+    afterEdit(result.body.word, word)
     onSaved(result.body.word)
   }
 
@@ -94,10 +100,12 @@ export function EditListDialog({
   open,
   onClose,
   returnFocusTo,
+  audio,
 }: {
   open: boolean
   onClose: () => void
   returnFocusTo: RefObject<HTMLElement | null>
+  audio: WordAudio
 }) {
   // Escape ends an edit or a delete question first, and only then the dialog (the list sets this).
   const escape = useRef<() => boolean>(() => false)
@@ -110,12 +118,19 @@ export function EditListDialog({
       onEscape={() => escape.current()}
       returnFocusTo={returnFocusTo}
     >
-      <EditList escape={escape} />
+      <AudioLine state={audio.state} />
+      <EditList escape={escape} afterEdit={audio.afterEdit} />
     </Dialog>
   )
 }
 
-function EditList({ escape }: { escape: RefObject<() => boolean> }) {
+function EditList({
+  escape,
+  afterEdit,
+}: {
+  escape: RefObject<() => boolean>
+  afterEdit: WordAudio['afterEdit']
+}) {
   const [words, setWords] = useState<WordItem[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
@@ -211,6 +226,7 @@ function EditList({ escape }: { escape: RefObject<() => boolean> }) {
             <EditRow
               key={word.id}
               word={word}
+              afterEdit={afterEdit}
               onCancel={() => {
                 setEditing(null)
                 refocus(word.id)

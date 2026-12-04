@@ -8,6 +8,8 @@ export interface WordItem {
   sentence: string
   alternates: string[]
   grade: number | null
+  /** The name of its clip, or null when it has none (SPEC §6.11). */
+  audio: string | null
 }
 
 /** The words that match a search: its text is in the word, an alternate or the sentence, ignoring capitals. */

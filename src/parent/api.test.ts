@@ -8,7 +8,9 @@ import {
   listDevices,
   listLog,
   listResults,
+  listWords,
   localDay,
+  makeWordAudio,
   makeCode,
   setStreak,
   unpair,
@@ -123,5 +125,34 @@ describe('parent calls name the selected child', () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ children: [] }), { status: 200 }))
     expect(await getSummary()).toEqual({ ok: false, status: 404, error: 'no_child' })
     expect(called()).toEqual(['GET /api/parent/children'])
+  })
+})
+
+describe('a run-out sign-in', () => {
+  const reload = vi.fn()
+  beforeEach(() => {
+    reload.mockReset()
+    const kept = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+      removeItem: (key: string) => kept.delete(key),
+    })
+    vi.stubGlobal('location', { reload })
+    fetchMock.mockResolvedValue(new Response('<html>sign in</html>', { status: 200 }))
+  })
+
+  it('reloads the page once for a call the parent made', async () => {
+    expect(await listWords()).toMatchObject({ ok: false, error: 'reloading' })
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('never reloads for the calls of a clip run, which answer signed out', async () => {
+    expect(await listWords({ reload: false })).toMatchObject({ ok: false, error: 'signed_out' })
+    expect(await makeWordAudio(1, { reload: false })).toMatchObject({ ok: false, error: 'signed_out' })
+    expect(reload).not.toHaveBeenCalled()
+    // The next call the parent makes still gets its one reload.
+    await listWords()
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })

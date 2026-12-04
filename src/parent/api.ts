@@ -26,7 +26,12 @@ function flag(op: 'get' | 'set' | 'clear'): boolean {
 export type ParentResult<T> =
   { ok: true; body: T } | { ok: false; status: number; error: string; body?: unknown }
 
-export async function parentCall<T>(path: string, init: RequestInit = {}): Promise<ParentResult<T>> {
+/** `reload: false` for a call the parent didn't start: a run-out sign-in answers `signed_out` and never reloads. */
+export async function parentCall<T>(
+  path: string,
+  init: RequestInit = {},
+  { reload = true }: { reload?: boolean } = {},
+): Promise<ParentResult<T>> {
   let response: Response
   try {
     response = await fetch(path, {
@@ -41,7 +46,7 @@ export async function parentCall<T>(path: string, init: RequestInit = {}): Promi
   if (body === null) {
     // Cloudflare's own error pages (5xx) aren't a sign-in: say so, don't reload.
     if (response.status >= 500) return { ok: false, status: response.status, error: 'server' }
-    if (!flag('get')) {
+    if (reload && !flag('get')) {
       flag('set')
       location.reload()
       return { ok: false, status: response.status, error: 'reloading' }
@@ -178,11 +183,16 @@ export const addWords = (words: readonly unknown[]) =>
   })
 
 /** Every word, alphabetical (SPEC §8). */
-export const listWords = () => parentCall<{ words: WordItem[] }>('/api/parent/words')
+export const listWords = (options?: { reload?: boolean }) =>
+  parentCall<{ words: WordItem[] }>('/api/parent/words', {}, options)
 
 /** Changes a word; only the fields sent change. */
 export const editWord = (id: number, fields: { word?: string; sentence?: string; alternates?: string[] }) =>
   parentCall<{ word: WordItem }>(`/api/parent/words/${id}`, { method: 'PATCH', body: JSON.stringify(fields) })
+
+/** Makes a word's clip from its stored word and sentence (SPEC §8). Every call is paid. */
+export const makeWordAudio = (id: number, options?: { reload?: boolean }) =>
+  parentCall<{ audio: string }>(`/api/parent/words/${id}/audio`, { method: 'POST' }, options)
 
 export const removeWord = (id: number) =>
   parentCall<{ ok: true }>(`/api/parent/words/${id}`, { method: 'DELETE' })
