@@ -123,7 +123,6 @@ test('types the Worker’s words, retries Finish after Wi-Fi drops, and sees the
 test('Play plays a word’s clip under the production policy, and speaks a word without one', async ({
   page,
 }) => {
-  await giveSpeech(page)
   await page.addInitScript(() => {
     const heard: Heard = { clips: 0, spoken: [], blocked: [] }
     Object.assign(window, { heard })
@@ -132,7 +131,18 @@ test('Play plays a word’s clip under the production policy, and speaks a word 
       heard.clips++
       start.apply(this, args)
     }
-    window.speechSynthesis.speak = (u) => void heard.spoken.push(u.text)
+    // The whole of speech is replaced: patching `speak` on the browser's own object isn't reliable in WebKit.
+    class Utterance {
+      text: string
+      constructor(text: string) {
+        this.text = text
+      }
+    }
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: Utterance })
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: { speak: (u: Utterance) => void heard.spoken.push(u.text), cancel: () => {} },
+    })
     document.addEventListener('securitypolicyviolation', (e) => heard.blocked.push(e.violatedDirective))
   })
   await pair(page, () => 'ok')
@@ -141,17 +151,21 @@ test('Play plays a word’s clip under the production policy, and speaks a word 
   )
   const heard = () => page.evaluate(() => (window as unknown as { heard: Heard }).heard)
   const play = () => page.getByRole('button', { name: 'Play word' }).click()
+  const forget = () =>
+    page.evaluate(() => void ((window as unknown as { heard: Heard }).heard.spoken.length = 0))
   await start(page)
 
   // A tap before the clip has arrived speaks, so tap until the clip is what plays.
   await expect(async () => {
-    await page.evaluate(() => void ((window as unknown as { heard: Heard }).heard.spoken.length = 0))
+    await forget()
     await play()
     expect((await heard()).clips).toBeGreaterThan(0)
     expect((await heard()).spoken).toEqual([])
   }).toPass()
 
   await typeWord(page, 'friend', 'Next')
+  // Only what the second word's tap says: a browser with no audio output may have spoken the first word after all.
+  await forget()
   await play()
   expect((await heard()).spoken).toEqual(['colour'])
   expect((await heard()).blocked).toEqual([])
