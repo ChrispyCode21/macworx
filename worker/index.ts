@@ -2,6 +2,7 @@
 import { fetchCertsFromCloudflare, parentEmail, type AccessEnv, type CertsFetcher } from './access'
 import { deviceFor } from './auth'
 import { getState, postResult, postSeeds, type ChildRequest } from './child'
+import { getSpellingClip } from './clip'
 import { error, json } from './http'
 import { getReadingImage } from './image'
 import { postPair, previewPairCode } from './pair'
@@ -18,7 +19,7 @@ export interface Env extends AccessEnv {
   PREVIEW?: string
   /** The preview's pairing code: a Preview base-config secret, never in the repo. */
   PREVIEW_PAIR_CODE?: string
-  /** Passage pictures (R2, `r2_buckets` in wrangler.jsonc). Missing means no picture is served: 404, never a throw. */
+  /** Passage pictures and word clips (R2, `r2_buckets` in wrangler.jsonc). Missing means none is served: 404, never a throw. */
   PASSAGE_IMAGES?: R2Bucket
   /** Workers AI (`ai` in wrangler.jsonc), which makes the spelling words' clips. Missing means 503 `no_audio`. */
   AI?: Ai
@@ -35,7 +36,11 @@ const CHILD_ROUTES: Record<string, (req: ChildRequest) => Promise<Response>> = {
   'POST /api/spelling/result': postSpellingResult,
 }
 
-const IMAGE_PREFIX = '/api/reading/image/'
+/** Files from R2, by the name after the prefix; each needs the device key too. */
+const FILE_ROUTES = [
+  { prefix: '/api/reading/image/', get: getReadingImage },
+  { prefix: '/api/spelling/audio/', get: getSpellingClip },
+]
 
 const isParentPath = (pathname: string) => pathname === '/api/parent' || pathname.startsWith('/api/parent/')
 
@@ -83,13 +88,15 @@ export async function handle(
         previewCode: previewPairCode(env),
       })
 
-    // A passage's picture: the key is checked first, so a name's validity isn't shown without one (SPEC §8).
-    if (request.method === 'GET' && pathname.startsWith(IMAGE_PREFIX)) {
+    // A passage's picture or a word's clip: the key is checked first, so a name's validity isn't shown without one
+    // (SPEC §8).
+    const file = request.method === 'GET' && FILE_ROUTES.find((f) => pathname.startsWith(f.prefix))
+    if (file) {
       if ((await deviceFor(request, env.DB)) === null) return error(401, 'unauthorized')
-      return await getReadingImage({
+      return await file.get({
         db: env.DB,
         bucket: env.PASSAGE_IMAGES,
-        name: pathname.slice(IMAGE_PREFIX.length),
+        name: pathname.slice(file.prefix.length),
         ifNoneMatch: request.headers.get('If-None-Match'),
       })
     }

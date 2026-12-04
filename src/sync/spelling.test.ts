@@ -17,8 +17,8 @@ function fakeStorage(): Storage {
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const words = [
-  { id: 4, word: 'friend', sentence: 'My friend came.', alternates: [] },
-  { id: 9, word: 'colour', sentence: '', alternates: ['color'] },
+  { id: 4, word: 'friend', sentence: 'My friend came.', alternates: [], audio: 'words/abc.mp3' },
+  { id: 9, word: 'colour', sentence: '', alternates: ['color'], audio: null },
 ]
 const resultBody = {
   result: {
@@ -104,6 +104,21 @@ describe('starting a spelling assignment', () => {
     routes['POST /api/results'] = () => 'offline'
     expect(await spelling.startSpelling()).toEqual({ kind: 'offline' })
     expect(calls).not.toContain('POST /api/spelling/start')
+  })
+})
+
+describe('fetching a clip', () => {
+  it('asks for it by its name without the prefix, and gives its bytes', async () => {
+    routes['undefined /api/spelling/audio/abc.mp3'] = () => new Response(new Uint8Array([1, 2]))
+    expect((await spelling.fetchClip('words/abc.mp3'))?.byteLength).toBe(2)
+  })
+
+  it.each([
+    ['no connection', () => 'offline' as const],
+    ['a missing clip', () => json(404, { error: 'not_found' })],
+  ])('gives nothing for %s', async (_name, handler) => {
+    routes['undefined /api/spelling/audio/abc.mp3'] = handler
+    expect(await spelling.fetchClip('words/abc.mp3')).toBeNull()
   })
 })
 

@@ -1,14 +1,17 @@
-// A spelling assignment (SPEC §5.7, §6.8): the Worker chooses the words and re-marks her typing, so both calls need a
-// connection. Nothing about spelling is stored on the iPad; only the Worker's state is, as for a math result.
+// A spelling assignment (SPEC §5.7, §6.8): the Worker chooses the words and re-marks her typing, so start and finish
+// need a connection. Nothing about spelling is stored on the iPad; only the Worker's state is, as for a math result.
+import { VOICE } from '../engine'
 import { getDeviceKey } from '../storage/device'
 import { post, readBody, unpaired } from './reading'
-import { localDay, saveWorkerState, syncBeforeReading } from './sync'
+import { localDay, saveWorkerState, syncBeforeReading, TIMEOUT_MS } from './sync'
 
 export interface AssignedWord {
   id: number
   word: string
   sentence: string
   alternates: readonly string[]
+  /** Its clip's name, or null when it has none (SPEC §6.11). */
+  audio: string | null
 }
 
 export interface SpellingResult {
@@ -43,7 +46,8 @@ function isWord(value: unknown): value is AssignedWord {
     typeof value.word === 'string' &&
     typeof value.sentence === 'string' &&
     Array.isArray(value.alternates) &&
-    value.alternates.every((a) => typeof a === 'string')
+    value.alternates.every((a) => typeof a === 'string') &&
+    (value.audio === null || typeof value.audio === 'string')
   )
 }
 
@@ -76,6 +80,21 @@ export async function startSpelling(): Promise<StartOutcome> {
   if (typeof attempt !== 'number' || !Array.isArray(words) || words.length === 0 || !words.every(isWord))
     return { kind: 'offline' }
   return { kind: 'words', attempt, words }
+}
+
+/** A word's clip from the Worker, by its name; null when it can't be had (SPEC §5.7 step 2). */
+export async function fetchClip(name: string): Promise<ArrayBuffer | null> {
+  const key = getDeviceKey()
+  if (!key) return null
+  try {
+    const response = await fetch(`/api/spelling/audio/${name.slice(VOICE.audioPrefix.length)}`, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout?.(TIMEOUT_MS),
+    })
+    return response.ok ? await response.arrayBuffer() : null
+  } catch {
+    return null
+  }
 }
 
 /**
