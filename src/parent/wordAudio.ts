@@ -56,8 +56,6 @@ function newRun(fromButton: boolean) {
     missed: new Set<number>(),
     /** Ids a list read left out because an earlier run's call for them was still on its way. */
     pending: new Set<number>(),
-    /** Ids whose word or sentence an edit changed during their call: that answer is about the old text. */
-    redo: new Set<number>(),
     inARow: 0,
     reads: 0,
     readTrouble: false,
@@ -81,7 +79,11 @@ export function createClipRun({
 }) {
   let run: Run | null = null
   /** The call on its way. It can outlast its run, and the next call still waits for it. */
-  let calling: { id: number; run: Run } | null = null
+  /**
+   * `edited`: an edit was saved during the call, so a busy answer asks again. `changed`: that edit changed the
+   * word or sentence, so any answer is about the old text and the word is asked again.
+   */
+  let calling: { id: number; run: Run; edited: boolean; changed: boolean } | null = null
 
   const current = (fromButton: boolean): Run => {
     if (!run || run.over) run = newRun(fromButton)
@@ -105,9 +107,9 @@ export function createClipRun({
     const stillNeed = left > 0 ? [info(COPY.audioStillNeed(left))] : []
     let lines: AudioNote[]
     if (stop === 'reloading') lines = []
-    else if (stop && stop !== 'misses') lines = [warn(STOP_LINE[stop]), ...stillNeed]
     else {
-      if (left > 0) lines = stillNeed
+      if (stop && stop !== 'misses') lines = [warn(STOP_LINE[stop]), ...stillNeed]
+      else if (left > 0) lines = stillNeed
       else if (ended.made.size > 0) lines = [info(COPY.audioMade(ended.made.size))]
       else lines = ended.fromButton && !ended.readTrouble ? [info(COPY.audioAll)] : []
       // A list that couldn't be read: say so, after what the run did (SPEC §5.3).
@@ -123,7 +125,7 @@ export function createClipRun({
     if (!calling) {
       const id = now.queue.shift()
       if (id !== undefined) {
-        calling = { id, run: now }
+        calling = { id, run: now, edited: false, changed: false }
         void make(id).then(answered)
       } else if (now.reads === 0) return end(now, null)
     }
@@ -139,15 +141,13 @@ export function createClipRun({
     calling = null
     if (!call || call.run !== run || call.run.over) {
       // An earlier run's call that the run under way left a word to: with no clip from it, the word is asked again.
-      if (call && run && !run.over && run.pending.delete(call.id) && (!result.ok || run.redo.has(call.id))) {
+      if (call && run && !run.over && run.pending.delete(call.id) && (!result.ok || call.changed))
         add(run, call.id)
-      }
-      if (run) run.redo.delete(call?.id ?? -1)
       return step()
     }
     const now = call.run
-    // An edit of the word or sentence during the call: this answer is about the old text, so ask again.
-    if (now.redo.delete(call.id)) add(now, call.id)
+    // An edit during the call: an answer about the old text, or a busy one, asks again (SPEC §5.3).
+    if (call.changed || (call.edited && !result.ok && result.error === 'busy')) add(now, call.id)
     const again = now.queue.includes(call.id)
     if (result.ok) {
       now.inARow = 0
@@ -195,7 +195,6 @@ export function createClipRun({
   return {
     /** After a save: every word sent that has no clip. */
     afterSave: (sent: readonly { word: string }[]) => read(false, sent),
-    /** After an edit: the word, when the edit left it with no clip. */
     /** After an edit: the word, when the edit left it with no clip. `before` is the word as it was. */
     afterEdit: (word: WordItem, before: Pick<WordItem, 'word' | 'sentence'>) => {
       if (word.audio !== null) return
@@ -203,7 +202,8 @@ export function createClipRun({
       const changed = word.word !== before.word || word.sentence !== before.sentence
       if (calling?.id === word.id) {
         // Its call is on its way: wait for the answer, which asks again when busy or about old text.
-        if (changed) to.redo.add(word.id)
+        calling.edited = true
+        if (changed) calling.changed = true
         if (calling.run !== to) to.pending.add(word.id)
         return step()
       }

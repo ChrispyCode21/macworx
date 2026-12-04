@@ -330,6 +330,58 @@ describe('createClipRun', () => {
     expect(h.lines()).toEqual([COPY.audioMade(1)])
   })
 
+  /** Word 2's call is on its way when a save's read ends the run, and nothing else reads the list. */
+  async function endedDuringACall() {
+    const h = await pressed(words(2), ok)
+    h.run.afterSave(words(2))
+    await h.read(no('offline') as ListAnswer)
+    expect(h.asked()).toEqual([1, 2])
+    return h
+  }
+
+  it('waits for the call of a run that ended, when the only thing after it is an edit of that word', async () => {
+    for (const [edited, first, asked] of [
+      [word(2, 'w2'), no('busy'), [1, 2, 2]],
+      [word(2, 'w2'), ok, [1, 2]],
+      [resaid(word(2, 'w2')), ok, [1, 2, 2]],
+    ] as const) {
+      const h = await endedDuringACall()
+      h.run.afterEdit(edited, word(2, 'w2'))
+      expect(h.asked()).toEqual([1, 2])
+      await h.answer(first)
+      expect(h.asked(), JSON.stringify(first)).toEqual(asked)
+    }
+  })
+
+  it('asks again on a busy answer after an edit that kept the word, without counting a miss', async () => {
+    const miss = no('speech_failed')
+    const h = await pressed(words(3), miss, miss)
+    h.run.afterEdit(word(3, 'w3'), word(3, 'w3'))
+    await h.answer(no('busy'))
+    expect(h.asked()).toEqual([1, 2, 3, 3])
+    await h.answer(ok)
+    expect(h.lines()).toEqual([COPY.audioStillNeed(2)])
+  })
+
+  it('keeps an edit of the sentence with its call when that run ends before the answer', async () => {
+    const h = await pressed(words(2), ok)
+    h.run.afterEdit(resaid(word(2, 'w2')), word(2, 'w2'))
+    h.run.afterSave(words(2))
+    await h.read(no('offline') as ListAnswer)
+    h.run.makeMissing()
+    await h.read(listed([word(1, 'w1', 'words/a.mp3'), word(2, 'w2')]))
+    await h.answer(ok)
+    expect(h.asked()).toEqual([1, 2, 2])
+  })
+
+  it('still says a read failed when a run ends early', async () => {
+    const h = await pressed(words(1))
+    h.run.afterSave([{ word: 'new' }])
+    await h.read(no('server') as ListAnswer)
+    await h.answer(no('offline'))
+    expect(h.lines()).toEqual([COPY.parentOffline, COPY.audioStillNeed(1), COPY.audioNotChecked(false)])
+  })
+
   it('counts a word left to an earlier call as still needing audio when the run ends first', async () => {
     const h = await pressedDuringAnEarlierCall()
     h.run.makeMissing()
