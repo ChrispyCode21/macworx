@@ -56,7 +56,7 @@ function EditRow({
     setSaving(false)
     if (!result.ok) return setProblem(failure(result))
     // Even when the dialog was closed meanwhile: the run is the Portal's.
-    afterEdit(result.body.word)
+    afterEdit(result.body.word, word)
     onSaved(result.body.word)
   }
 

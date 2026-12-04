@@ -319,6 +319,9 @@ export const COPY = {
   audioStillNeed: (n: number) =>
     `${n} ${n === 1 ? 'word still needs' : 'words still need'} audio. Choose Make missing audio to try again later.`,
   audioUnavailable: "Audio can't be made right now.",
+  /** A list read failed during a run. The hint is left off when the still-need line already says it. */
+  audioNotChecked: (hint: boolean) =>
+    `Some words couldn't be checked for audio.${hint ? ' Choose Make missing audio to try again.' : ''}`,
   contentPrivacy: "Only you can manage this content. Saved content is available in your child's practice.",
   parentSwitcherLabel: 'Choose a child',
   parentChildProfile: 'Child profile',

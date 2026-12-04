@@ -13,6 +13,8 @@ const word = (id: number, w: string, audio: string | null = null): WordItem => (
   grade: null,
   audio,
 })
+/** The word as an edit of its sentence leaves it: no clip. */
+const resaid = (item: WordItem): WordItem => ({ ...item, sentence: 'Said again.', audio: null })
 const words = (count: number) => Array.from({ length: count }, (_, i) => word(i + 1, `w${i + 1}`))
 
 type Answer = ParentResult<unknown>
@@ -104,14 +106,32 @@ describe('createClipRun', () => {
     expect(h.lines()).toEqual([COPY.audioMade(3)])
   })
 
-  it('asks again for a word edited during its own call, and does not count the earlier answer', async () => {
+  it('asks again for a word whose sentence was edited during its own call, and does not count that answer', async () => {
+    for (const first of [no('busy'), ok]) {
+      const h = await pressed(words(1))
+      h.run.afterEdit(resaid(word(1, 'w1')), word(1, 'w1'))
+      expect(h.asked()).toEqual([1])
+      await h.answer(first)
+      expect(h.asked()).toEqual([1, 1])
+      await h.answer(ok)
+      expect(h.lines()).toEqual([COPY.audioMade(1)])
+    }
+  })
+
+  it('waits for the answer, with no second call, when an edit during the call kept the word and sentence', async () => {
     const h = await pressed(words(1))
-    h.run.afterEdit(word(1, 'w1'))
-    expect(h.asked()).toEqual([1])
-    await h.answer(no('busy'))
-    expect(h.asked()).toEqual([1, 1])
+    h.run.afterEdit(word(1, 'w1'), word(1, 'w1'))
     await h.answer(ok)
+    expect(h.asked()).toEqual([1])
     expect(h.lines()).toEqual([COPY.audioMade(1)])
+  })
+
+  it('does not ask again for an edit that kept the word, answered after the clip was made', async () => {
+    const h = await pressed(words(2), ok)
+    h.run.afterEdit(word(1, 'w1'), word(1, 'w1'))
+    await h.answer(ok)
+    expect(h.asked()).toEqual([1, 2])
+    expect(h.lines()).toEqual([COPY.audioMade(2)])
   })
 
   it('does not ask again for a word a list read still shows without the clip made since', async () => {
@@ -160,7 +180,7 @@ describe('createClipRun', () => {
   it('leaves the count of misses where it was for a busy answer about a word edited during its call', async () => {
     const miss = no('speech_failed')
     const h = await pressed(words(4), miss, miss)
-    h.run.afterEdit(word(3, 'w3'))
+    h.run.afterEdit(resaid(word(3, 'w3')), word(3, 'w3'))
     await h.answer(no('busy'))
     // The edited word waits behind the rest of the queue.
     expect(h.asked()).toEqual([1, 2, 3, 4])
@@ -200,9 +220,9 @@ describe('createClipRun', () => {
 
   it('asks for an edited word only when the edit left it with no clip, without reading the list', () => {
     const h = harness()
-    h.run.afterEdit(word(1, 'w1', 'words/a.mp3'))
+    h.run.afterEdit(word(1, 'w1', 'words/a.mp3'), word(1, 'w1'))
     expect(h.state()).toBeUndefined()
-    h.run.afterEdit(word(2, 'w2'))
+    h.run.afterEdit(word(2, 'w2'), word(2, 'w2'))
     expect(h.asked()).toEqual([2])
   })
 
@@ -220,7 +240,7 @@ describe('createClipRun', () => {
     for (const [error, lines] of [
       ['offline', [COPY.parentOffline]],
       ['signed_out', [COPY.parentSignedOut]],
-      ['server', [COPY.audioUnavailable]],
+      ['server', [COPY.audioNotChecked(true)]],
       ['reloading', []],
     ] as const) {
       const h = harness()
@@ -235,7 +255,26 @@ describe('createClipRun', () => {
     h.run.afterSave([{ word: 'new' }])
     await h.read(no('server') as ListAnswer)
     await h.answer(ok)
-    expect(h.lines()).toEqual([COPY.audioUnavailable])
+    expect(h.lines()).toEqual([COPY.audioMade(1), COPY.audioNotChecked(true)])
+  })
+
+  it('keeps the still-need line when a read failed, without saying the hint twice', async () => {
+    const h = await pressed(words(1))
+    h.run.afterSave([{ word: 'new' }])
+    await h.read(no('server') as ListAnswer)
+    await h.answer(no('speech_failed'))
+    expect(h.lines()).toEqual([COPY.audioStillNeed(1), COPY.audioNotChecked(false)])
+    expect(COPY.audioNotChecked(false)).toBe("Some words couldn't be checked for audio.")
+    expect(COPY.audioNotChecked(true)).toBe(
+      "Some words couldn't be checked for audio. Choose Make missing audio to try again.",
+    )
+  })
+
+  it('does not say every word has audio after the button when the list could not be read', async () => {
+    const h = harness()
+    h.run.makeMissing()
+    await h.read(no('server') as ListAnswer)
+    expect(h.lines()).toEqual([COPY.audioNotChecked(true)])
   })
 
   it('after a run ends early, drops its outstanding read and waits for its call before the next one', async () => {
@@ -246,7 +285,7 @@ describe('createClipRun', () => {
     expect(h.lines()).toEqual([COPY.parentOffline, COPY.audioStillNeed(2)])
     await h.read(listed(words(2)), 1)
     expect(h.lines()).toEqual([COPY.parentOffline, COPY.audioStillNeed(2)])
-    h.run.afterEdit(word(3, 'w3'))
+    h.run.afterEdit(word(3, 'w3'), word(3, 'w3'))
     expect(h.asked()).toEqual([1])
     await h.answer(ok)
     expect(h.asked()).toEqual([1, 3])
@@ -279,6 +318,15 @@ describe('createClipRun', () => {
     expect(h.asked()).toEqual([1, 2, 2])
     await h.answer(ok)
     expect(h.asked()).toEqual([1, 2, 2])
+    expect(h.lines()).toEqual([COPY.audioMade(1)])
+  })
+
+  it('asks again for a word left to an earlier call when an edit changed its sentence during that call', async () => {
+    const h = await pressedDuringAnEarlierCall()
+    h.run.afterEdit(resaid(word(2, 'w2')), word(2, 'w2'))
+    await h.answer(ok)
+    expect(h.asked()).toEqual([1, 2, 2])
+    await h.answer(ok)
     expect(h.lines()).toEqual([COPY.audioMade(1)])
   })
 

@@ -56,6 +56,8 @@ function newRun(fromButton: boolean) {
     missed: new Set<number>(),
     /** Ids a list read left out because an earlier run's call for them was still on its way. */
     pending: new Set<number>(),
+    /** Ids whose word or sentence an edit changed during their call: that answer is about the old text. */
+    redo: new Set<number>(),
     inARow: 0,
     reads: 0,
     readTrouble: false,
@@ -104,10 +106,13 @@ export function createClipRun({
     let lines: AudioNote[]
     if (stop === 'reloading') lines = []
     else if (stop && stop !== 'misses') lines = [warn(STOP_LINE[stop]), ...stillNeed]
-    else if (left > 0) lines = stillNeed
-    else if (ended.readTrouble) lines = [warn(COPY.audioUnavailable)]
-    else if (ended.made.size > 0) lines = [info(COPY.audioMade(ended.made.size))]
-    else lines = ended.fromButton ? [info(COPY.audioAll)] : []
+    else {
+      if (left > 0) lines = stillNeed
+      else if (ended.made.size > 0) lines = [info(COPY.audioMade(ended.made.size))]
+      else lines = ended.fromButton && !ended.readTrouble ? [info(COPY.audioAll)] : []
+      // A list that couldn't be read: say so, after what the run did (SPEC §5.3).
+      if (ended.readTrouble) lines.push(warn(COPY.audioNotChecked(left === 0)))
+    }
     onChange({ status: 'ended', lines })
   }
 
@@ -134,11 +139,15 @@ export function createClipRun({
     calling = null
     if (!call || call.run !== run || call.run.over) {
       // An earlier run's call that the run under way left a word to: with no clip from it, the word is asked again.
-      if (call && run && !run.over && run.pending.delete(call.id) && !result.ok) add(run, call.id)
+      if (call && run && !run.over && run.pending.delete(call.id) && (!result.ok || run.redo.has(call.id))) {
+        add(run, call.id)
+      }
+      if (run) run.redo.delete(call?.id ?? -1)
       return step()
     }
     const now = call.run
-    // An edit made during the call queued the word again: this answer is about its old text.
+    // An edit of the word or sentence during the call: this answer is about the old text, so ask again.
+    if (now.redo.delete(call.id)) add(now, call.id)
     const again = now.queue.includes(call.id)
     if (result.ok) {
       now.inARow = 0
@@ -187,9 +196,20 @@ export function createClipRun({
     /** After a save: every word sent that has no clip. */
     afterSave: (sent: readonly { word: string }[]) => read(false, sent),
     /** After an edit: the word, when the edit left it with no clip. */
-    afterEdit: (word: WordItem) => {
+    /** After an edit: the word, when the edit left it with no clip. `before` is the word as it was. */
+    afterEdit: (word: WordItem, before: Pick<WordItem, 'word' | 'sentence'>) => {
       if (word.audio !== null) return
-      add(current(false), word.id)
+      const to = current(false)
+      const changed = word.word !== before.word || word.sentence !== before.sentence
+      if (calling?.id === word.id) {
+        // Its call is on its way: wait for the answer, which asks again when busy or about old text.
+        if (changed) to.redo.add(word.id)
+        if (calling.run !== to) to.pending.add(word.id)
+        return step()
+      }
+      // A clip this run just made, and an edit that kept it: an answer that crossed the clip's.
+      if (!changed && to.made.has(word.id)) return step()
+      add(to, word.id)
       step()
     },
     /** The button: every word in the list with no clip. */
