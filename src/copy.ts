@@ -537,5 +537,5 @@ export const GRADE_COPY: Record<Grade, { heading: string; line: string }> = {
   Excellent: { heading: 'Excellent!', line: 'Every single one right.' },
   Great: { heading: 'Great work!', line: 'Almost every one.' },
   Good: { heading: 'Good work!', line: "You're getting stronger." },
-  Improving: { heading: 'Improving!', line: 'Every problem makes you better at this.' },
+  Improving: { heading: 'Improving!', line: 'Every try makes you better at this.' },
 }
