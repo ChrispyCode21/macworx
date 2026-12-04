@@ -281,14 +281,13 @@ describe('PATCH /api/parent/words/:id', () => {
     const real = t.db
     const db = new Proxy(real, {
       get: (target, prop) => {
-        if (prop !== 'batch')
+        if (prop !== 'prepare')
           return typeof (target as any)[prop] === 'function'
             ? (target as any)[prop].bind(target)
             : (target as any)[prop]
-        // The delete lands first, and is awaited so it can't outlive the test.
-        return async (statements: Parameters<typeof target.batch>[0]) => {
-          await target.prepare('DELETE FROM words').run()
-          return target.batch(statements)
+        return (sql: string) => {
+          if (sql.startsWith('UPDATE words')) void target.prepare('DELETE FROM words').run()
+          return target.prepare(sql)
         }
       },
     })
