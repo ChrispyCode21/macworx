@@ -19,6 +19,7 @@ import { DevicesScreen } from './DevicesScreen'
 import { Overview } from './Overview'
 import { Pending } from './Pending'
 import { PointsScreen } from './PointsScreen'
+import { ResultScreen } from './ResultScreen'
 import { Shop } from './Shop'
 import { StreakScreen } from './StreakScreen'
 import { useAdjust } from './useAdjust'
@@ -53,11 +54,23 @@ export function ParentPage({
   tab,
   childName,
   onGo,
+  resultId,
+  onOpenResult,
+  onBackToResults,
+  toResults,
+  onAtResults,
 }: {
   tab: Tab
   childName: string | null
   /** Opens another tab (the Overview links), keeping the selected child. */
   onGo: (tab: Tab) => void
+  /** The result whose screen shows in place of Overview, or null. */
+  resultId: number | null
+  onOpenResult: (id: number) => void
+  onBackToResults: () => void
+  /** True when Overview should open at its Results list. */
+  toResults: boolean
+  onAtResults: () => void
 }) {
   const [summary, setSummary] = useState<Summary | null>(null)
   // The day and moment the numbers were read at; the Overview shows everything as of this one reading.
@@ -221,6 +234,10 @@ export function ParentPage({
     await refresh()
   }
 
+  const onResultProblem = (answer: Extract<ParentResult<unknown>, { ok: false }>) => {
+    readSays(failure(answer))
+  }
+
   // Before a list or the numbers arrive: "Loading…", or the plain words once a call has failed.
   const pending = <Pending failed={readFailed} />
   const unavailable = readFailed ? <p>{COPY.parentUnavailable}</p> : null
@@ -235,7 +252,17 @@ export function ParentPage({
 
       {tab === 'shop' && <Shop name={childName} balance={summary?.balance ?? null} problem={readFailed} />}
 
-      {tab === 'overview' && (
+      {tab === 'overview' && resultId !== null && (
+        <ResultScreen
+          key={resultId}
+          id={resultId}
+          onBack={onBackToResults}
+          onRead={readClears}
+          onProblem={onResultProblem}
+        />
+      )}
+
+      {tab === 'overview' && resultId === null && (
         <Overview
           summary={summary}
           results={results}
@@ -244,6 +271,9 @@ export function ParentPage({
           today={summaryAt.day}
           now={summaryAt.at}
           onGo={onGo}
+          onOpenResult={onOpenResult}
+          toResults={toResults}
+          onAtResults={onAtResults}
           pending={pending}
           unavailable={unavailable}
         />

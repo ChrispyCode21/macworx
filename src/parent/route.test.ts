@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TABS, tabFromPath, tabPath } from './route'
+import { resultFromPath, resultPath, TABS, tabFromPath, tabPath } from './route'
 
 describe('the portal route', () => {
   it('opens each tab at its own address', () => {
@@ -10,6 +10,15 @@ describe('the portal route', () => {
     expect(tabPath('points')).toBe('/parent/points')
     expect(TABS).toEqual(['overview', 'content', 'points', 'streak', 'devices', 'shop'])
     expect(tabPath('content')).toBe('/parent/content')
+  })
+
+  it('reads a result screen’s number from its address, with Overview as its tab', () => {
+    expect(resultPath(12)).toBe('/parent/result/12')
+    expect(resultFromPath('/parent/result/12')).toBe(12)
+    expect(resultFromPath('/parent/result/12/')).toBe(12)
+    expect(tabFromPath('/parent/result/12')).toBe('overview')
+    for (const path of ['/parent/result', '/parent/result/abc', '/parent/result/1/x', '/parent/overview'])
+      expect(resultFromPath(path)).toBeNull()
   })
 
   it('shows Overview for /parent and any unknown address', () => {

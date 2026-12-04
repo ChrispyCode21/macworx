@@ -60,6 +60,7 @@ const render = (
       today={over.today ?? TODAY}
       now={over.now ?? new Date()}
       onGo={noop}
+      onOpenResult={noop}
       pending="…"
       unavailable={null}
     />,
@@ -109,13 +110,29 @@ describe('Overview', () => {
         row({ id: 3, day: '2026-10-16', total: 11 }),
       ],
     })
-    expect(html).toContain('Assignment · Excellent')
+    expect(html).toContain('Math · Excellent')
     expect(html).toContain('Completed today, 4:05 pm')
     expect(html).toContain('+24')
     expect(html).not.toContain('+7<')
     expect(html).not.toContain('+11<')
     expect(html).not.toContain('No assignments yet today.')
     expect(render({ results: [] })).toContain('No assignments yet today.')
+  })
+
+  it('names each kind, and links a reading result to its screen from both lists', () => {
+    const html = render({
+      results: [
+        row({ id: 4, kind: 'reading', title: 'The Fox', grade: 'Good' }),
+        row({ id: 5, kind: 'spelling' }),
+        row({ id: 6 }),
+      ],
+    })
+    expect(html).toContain('Reading: The Fox · Good')
+    expect(html).toContain('Spelling · Excellent')
+    expect(html).toContain('Math · Excellent')
+    expect(html).toMatch(/<td><a href="\/parent\/result\/4">The Fox<\/a><\/td>/)
+    expect(html.match(/href="\/parent\/result\/4"/g)).toHaveLength(2)
+    expect(html).not.toMatch(/href="\/parent\/result\/[56]"/)
   })
 
   it('O9: the devices row counts connected devices and says when the latest synced', () => {

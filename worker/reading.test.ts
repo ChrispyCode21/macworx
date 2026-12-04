@@ -334,6 +334,26 @@ describe('keys and the parent view', () => {
   })
 })
 
+describe('the parent portal’s numbers (SPEC §5.3)', () => {
+  it('counts a finished reading result everywhere it sums results', async () => {
+    await passage(1)
+    const { body } = await finish(3)
+    const total = body.result.payout.total
+    const token = await accessToken()
+    const get = async (path: string) =>
+      (await t.call('GET', `/api/parent/${path}`, { key: null, accessToken: token, now: at('2026-10-17') }))
+        .body
+    expect(await get('summary?today=2026-10-17')).toMatchObject({
+      earnedToday: total,
+      completedToday: 1,
+      completed: 1,
+    })
+    expect(await get('days?today=2026-10-17')).toEqual({ days: ['2026-10-17'] })
+    expect((await get('devices')).devices[0].lastResultAt).toBe('2026-10-17T12:00:00.000Z')
+    expect((await get('results')).results).toMatchObject([{ kind: 'reading', title: 'Story 1', total }])
+  })
+})
+
 describe('L25: an assignment gives at most 10 questions', () => {
   const ids = (body: Record<string, any>) => body.passage.questions.map((q: any) => q.id)
 

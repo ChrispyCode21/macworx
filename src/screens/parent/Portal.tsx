@@ -15,7 +15,7 @@ import {
   SmartphoneIcon,
   SproutIcon,
 } from '../../parent/icons'
-import { TABS, tabFromPath, tabPath } from '../../parent/route'
+import { resultFromPath, resultPath, TABS, tabFromPath, tabPath } from '../../parent/route'
 import type { Tab } from '../../parent/route'
 import { childrenLoad, readSelectedChild, rememberChild } from '../../parent/selection'
 import type { ChildrenLoad } from '../../parent/selection'
@@ -93,6 +93,9 @@ function Who({ child }: { child: Child }) {
 /** The parent portal (SPEC §5.3): the shell, the six tabs, and the child every screen is for. */
 export function Portal() {
   const [tab, setTab] = useState<Tab>(() => tabFromPath(location.pathname))
+  // The reading result whose screen is open (its tab is Overview), or null.
+  const [resultId, setResultId] = useState<number | null>(() => resultFromPath(location.pathname))
+  const [toResults, setToResults] = useState(false)
   const [load, setLoad] = useState<ChildrenLoad>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [retrying, setRetrying] = useState(false)
@@ -108,7 +111,10 @@ export function Portal() {
   const trigger = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const onPop = () => setTab(tabFromPath(location.pathname))
+    const onPop = () => {
+      setTab(tabFromPath(location.pathname))
+      setResultId(resultFromPath(location.pathname))
+    }
     addEventListener('popstate', onPop)
     return () => removeEventListener('popstate', onPop)
   }, [])
@@ -139,13 +145,22 @@ export function Portal() {
     setAttempt((n) => n + 1)
   }
 
-  const go = (next: Tab) => {
-    if (next === tab) return
-    history.pushState(null, '', tabPath(next))
-    setTab(next)
+  const show = (path: string) => {
+    history.pushState(null, '', path)
+    setTab(tabFromPath(path))
+    setResultId(resultFromPath(path))
     setOpen(false)
     window.scrollTo(0, 0)
     title.current?.focus()
+  }
+  const go = (next: Tab) => {
+    // From a result's screen, choosing Overview (its tab) goes back to Overview.
+    if (next === tab && resultId === null) return
+    show(tabPath(next))
+  }
+  const backToResults = () => {
+    setToResults(true)
+    show(tabPath('overview'))
   }
   const onNav = (next: Tab) => (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -168,9 +183,10 @@ export function Portal() {
     setChildMode(mode)
     setFocusName(true)
     setOpen(false)
-    if (tab !== 'overview') {
+    if (tab !== 'overview' || resultId !== null) {
       history.pushState(null, '', tabPath('overview'))
       setTab('overview')
+      setResultId(null)
       window.scrollTo(0, 0)
     }
   }
@@ -215,7 +231,9 @@ export function Portal() {
   }
 
   const child = load.status === 'ready' ? load.selected : null
-  const { title: pageTitle, sub } = heading(tab, child)
+  const { title: pageTitle, sub } =
+    resultId === null ? heading(tab, child) : { title: COPY.parentResultTitle, sub: null }
+  const onOverview = tab === 'overview' && resultId === null
 
   return (
     <div className="parent portal">
@@ -315,11 +333,16 @@ export function Portal() {
               tab={tab}
               childName={load.selected.name}
               onGo={go}
+              resultId={resultId}
+              onOpenResult={(id) => show(resultPath(id))}
+              onBackToResults={backToResults}
+              toResults={toResults}
+              onAtResults={() => setToResults(false)}
             />
           )}
           {load.status === 'none' && <p>{COPY.parentNoChildren}</p>}
           {/* One place for both states, so the form (and its "Added" line) survives the first child being added. */}
-          {(load.status === 'none' || (load.status === 'ready' && tab === 'overview')) && (
+          {(load.status === 'none' || (load.status === 'ready' && onOverview)) && (
             <ChildForm
               mode={childMode}
               onMode={setChildMode}
@@ -338,7 +361,7 @@ export function Portal() {
             onRetry={retry}
           />
         </main>
-        {tab === 'overview' && (
+        {onOverview && (
           <p className="portal-note">
             <LockKeyholeIcon size={13} />
             {COPY.parentAssurance}

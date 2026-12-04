@@ -28,6 +28,12 @@ export function practiceWords(r: Pick<ResultRow, 'kind' | 'mix' | 'title'>): str
   return r.mix ? mixWords(r.mix) : COPY.parentFixedMix
 }
 
+/** A result's kind as Today's assignments names it: Math, Reading with the passage's title, or Spelling. */
+export function kindWords(r: Pick<ResultRow, 'kind' | 'title'>): string {
+  if (r.kind === 'reading') return COPY.parentReadingKind(r.title ?? '')
+  return r.kind === 'spelling' ? COPY.subjectSpelling : COPY.subjectMath
+}
+
 /** Her connected (not unpaired) devices, and the latest time any of them sent a result. */
 export function connectedDevices(devices: Device[]): { count: number; lastSyncedAt: string | null } {
   let count = 0

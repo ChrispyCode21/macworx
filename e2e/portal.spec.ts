@@ -667,6 +667,8 @@ test('Escape closes the list and returns focus to the switcher after the Rename 
 /** A finished result of today, 2026-10-17, recorded at 4:05 pm local time. */
 const todayResult = {
   id: 7,
+  kind: 'math',
+  mix: null,
   day: '2026-10-17',
   answered: 20,
   correct: 20,
@@ -721,7 +723,15 @@ test('Overview: today’s finished assignments are listed and View all goes to R
         todayResult,
         { ...todayResult, id: 6, finished: false, grade: null, total: 3 },
         { ...todayResult, id: 5, day: '2026-10-16', total: 11 },
+        { ...todayResult, id: 4, day: '2026-10-15', kind: 'reading', title: 'The Fox' },
       ],
+    },
+    '/api/parent/results/4': {
+      result: {
+        kind: 'reading',
+        title: 'The Fox',
+        questions: [{ text: 'Who ran?', choices: [{ id: 1, text: 'The fox' }], picked: 1, right: 1 }],
+      },
     },
     '/api/parent/devices': {
       devices: [
@@ -739,7 +749,7 @@ test('Overview: today’s finished assignments are listed and View all goes to R
   await expect(page.locator('.parent-hero-line')).toHaveText('24 Macaronis earned today.')
   const list = page.locator('.overview-list').first()
   await expect(list.locator('.overview-row')).toHaveCount(1)
-  await expect(list).toContainText('Assignment · Excellent')
+  await expect(list).toContainText('Math · Excellent')
   await expect(list).toContainText('Completed today, 4:05 pm')
   await expect(list.locator('.overview-amount')).toHaveText('+24')
   await expect(page.getByText('1 connected device', { exact: true })).toBeVisible()
@@ -747,6 +757,15 @@ test('Overview: today’s finished assignments are listed and View all goes to R
 
   await page.getByRole('link', { name: 'View all' }).click()
   await expect(page.getByRole('heading', { name: 'Results' })).toBeFocused()
+
+  // A reading result opens its own screen, and Back to Results returns to the list.
+  await page.getByRole('link', { name: 'The Fox' }).click()
+  await expect(page).toHaveURL(/\/parent\/result\/4$/)
+  await expect(page.getByRole('heading', { name: 'Who ran?' })).toBeVisible()
+  await expect(current(page)).toHaveText('Overview')
+  await page.getByRole('link', { name: 'Back to Results' }).click()
+  await expect(page).toHaveURL(/\/parent\/overview$/)
+  await expect(page.getByRole('heading', { name: 'Results', exact: true })).toBeFocused()
 })
 
 test('Overview: every shortcut lands on its tab, keeps the child and does not reload', async ({ page }) => {

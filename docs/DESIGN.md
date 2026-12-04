@@ -356,7 +356,7 @@ Layout tree (phone; wide differences in brackets):
    - Section heading row: "Today's assignments" + action "View all" (opens full recent results, LIST_LIMIT 50).
    - Panel: padding 18 [22], gap 14 [17]. Rows separated by dividers. Row: flex, align center, gap 12.
      - Completion tile 34x34 [40x40], radius 11, border 1 px `--p-divider`, fill `--p-chip`, check icon 17 [20] `--p-accent-ink`. (A pending tile, fill `--p-bg` with a book-open icon, exists in Figma; there is no assigned-homework data, so do not build it.)
-     - Detail (flex 1, gap 2 [3]): row-eyebrow (only when the data names a subject; none today, omit), row-title, row-meta.
+     - Detail (flex 1, gap 2 [3]): row-title (it names the kind, so there is no eyebrow), row-meta.
      - Amount right: row-amount `+{total}` (Figma: "+ 30 pt"; 12 [13], 600, `--p-accent-ink`); the unit is implied by the stat card.
    - Empty state (no results today): one row of `row-meta` text "No assignments yet today."
 4. **Keep things in sync** [wide: right column, under stat cards]
@@ -494,7 +494,7 @@ Legend: **Real** = already returned by an existing route. **Derived** = computed
 | Overview "assignments done" count | Derived, new field | `Summary.completed` is a running total, not today's; add `completedToday` (finished results with `day` = today's calendar day) to `GET /summary` |
 | Overview "{earned} Macaronis earned today" | Derived, new field | sum of `results.total` for today; `ResultRow.total` exists, `GET /results` rows have `day` |
 | Stat card balance, streak | Real | `Summary.balance`, `Summary.streak` |
-| Assignment rows (title, "Completed today") | Derived | `ResultRow` (`day`, `finished`, `grade`, `total`); the Figma time of day needs `results.created_at`, which exists in the table but is not in `ResultRow` (add it); title is "Assignment" plus grade label (data) because there is no subject or name |
+| Assignment rows (title, "Completed today") | Derived | `ResultRow` (`day`, `finished`, `grade`, `total`); the Figma time of day needs `results.created_at`, which exists in the table but is not in `ResultRow` (add it); title is the kind ("Math", "Reading: {passage title}" or "Spelling", from `kind` and `title`) plus the grade label; a reading row is a link to its result screen, with a chevron |
 | Assignment subject eyebrow, "Due today", pending row | Not built | no assigned-homework data |
 | "{n} connected devices" | Real | count of `listDevices` rows where `revokedAt` is null |
 | "Last synced {when}" | Derived, new field | latest `results.created_at` for that device (`results.device_id` exists); add to `GET /devices` |
