@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { COPY } from '../../copy'
 import { REWARDS } from '../../engine'
@@ -15,18 +15,20 @@ import {
 } from '../../parent/icons'
 import {
   connectedDevices,
+  kindWords,
   lastSyncedLine,
   OVERVIEW_LINKS,
   practiceWords,
   todaysAssignments,
 } from '../../parent/overview'
-import { tabPath } from '../../parent/route'
+import { resultPath, tabPath } from '../../parent/route'
 import type { Tab } from '../../parent/route'
 import { reachOf } from '../../parent/shop'
 import { formatCalendarDay, formatClock, formatNumber } from '../../ui/format'
 import { HeroLine, HeroNumber, HeroPanel, HeroRow, HeroUnit } from '../../ui/HeroPanel'
 import { HeadingAction, SectionHeading } from '../../ui/SectionHeading'
 import { Panel } from '../../ui/Panel'
+import { PortalLink } from './PortalLink'
 
 interface Props {
   /** Her numbers; null before they arrive. */
@@ -43,13 +45,18 @@ interface Props {
   now: Date
   /** Opens another tab, keeping the selected child. */
   onGo: (tab: Tab) => void
+  /** Opens a reading result's screen. */
+  onOpenResult: (id: number) => void
+  /** True when she should land on Results (Back to Results); `onAtResults` is called once she has. */
+  toResults?: boolean
+  onAtResults?: () => void
   /** What shows in place of a value that has not arrived. */
   pending: ReactNode
   /** What shows in place of the results when they could not be loaded. */
   unavailable: ReactNode
 }
 
-/** A real link that a plain click turns into a tab change; middle click and "open in a new tab" still work. */
+/** A link that a plain click turns into a tab change. */
 function TabLink({
   tab,
   onGo,
@@ -61,15 +68,37 @@ function TabLink({
   className?: string
   children: ReactNode
 }) {
-  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    e.preventDefault()
-    onGo(tab)
-  }
   return (
-    <a className={className} href={tabPath(tab)} onClick={onClick}>
+    <PortalLink href={tabPath(tab)} onPlainClick={() => onGo(tab)} className={className}>
       {children}
-    </a>
+    </PortalLink>
+  )
+}
+
+/** One of today's assignments: its kind and grade, when it was recorded and what it earned. */
+function AssignmentRow({ result: r, onOpen }: { result: ResultRow; onOpen: (id: number) => void }) {
+  const content = (
+    <>
+      <span className="overview-tile">
+        <CheckIcon size={17} />
+      </span>
+      <span className="overview-detail">
+        <span className="overview-title">{COPY.parentAssignmentTitle(kindWords(r), r.grade)}</span>
+        <span className="overview-meta">{COPY.parentCompletedAt(formatClock(r.createdAt))}</span>
+      </span>
+      <span className="overview-amount">+{formatNumber(r.total)}</span>
+    </>
+  )
+  if (r.kind !== 'reading') return <div className="overview-row">{content}</div>
+  return (
+    <PortalLink
+      href={resultPath(r.id)}
+      onPlainClick={() => onOpen(r.id)}
+      className="overview-row overview-row-link"
+    >
+      {content}
+      <ChevronRightIcon size={18} />
+    </PortalLink>
   )
 }
 
@@ -113,10 +142,22 @@ export function Overview({
   today,
   now,
   onGo,
+  onOpenResult,
+  toResults,
+  onAtResults,
   pending,
   unavailable,
 }: Props) {
   const resultsHeading = useRef<HTMLHeadingElement>(null)
+  const showResults = () => {
+    resultsHeading.current?.scrollIntoView?.({ block: 'start' })
+    resultsHeading.current?.focus()
+  }
+  useEffect(() => {
+    if (!toResults) return
+    showResults()
+    onAtResults?.()
+  }, [toResults])
   const todays = results ? todaysAssignments(results, today) : null
   const connected = devices ? connectedDevices(devices) : null
   const { withinCount } = reachOf(summary?.balance ?? null)
@@ -124,8 +165,7 @@ export function Overview({
   const viewAll = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
-    resultsHeading.current?.scrollIntoView?.({ block: 'start' })
-    resultsHeading.current?.focus()
+    showResults()
   }
 
   return (
@@ -185,16 +225,7 @@ export function Overview({
           {todays?.map((r, i) => (
             <div key={r.id} className="overview-item">
               {i > 0 && <hr className="parent-divider" />}
-              <div className="overview-row">
-                <span className="overview-tile">
-                  <CheckIcon size={17} />
-                </span>
-                <div className="overview-detail">
-                  <p className="overview-title">{COPY.parentAssignmentTitle(r.grade)}</p>
-                  <p className="overview-meta">{COPY.parentCompletedAt(formatClock(r.createdAt))}</p>
-                </div>
-                <span className="overview-amount">+{formatNumber(r.total)}</span>
-              </div>
+              <AssignmentRow result={r} onOpen={onOpenResult} />
             </div>
           ))}
         </Panel>
@@ -251,7 +282,15 @@ export function Overview({
                 {results.map((r) => (
                   <tr key={r.id}>
                     <td>{formatCalendarDay(r.day)}</td>
-                    <td>{practiceWords(r)}</td>
+                    <td>
+                      {r.kind === 'reading' ? (
+                        <PortalLink href={resultPath(r.id)} onPlainClick={() => onOpenResult(r.id)}>
+                          {practiceWords(r)}
+                        </PortalLink>
+                      ) : (
+                        practiceWords(r)
+                      )}
+                    </td>
                     <td>{COPY.parentRightOf(r.correct, r.answered)}</td>
                     <td>{r.finished && r.grade ? r.grade : COPY.parentLeftEarly}</td>
                     <td>{formatNumber(r.total)}</td>

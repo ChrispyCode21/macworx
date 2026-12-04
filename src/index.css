@@ -2746,6 +2746,63 @@ p {
   gap: var(--space-3);
 }
 
+.overview-row-link {
+  color: var(--p-accent-ink);
+  text-decoration: none;
+}
+
+.overview-row-link > svg {
+  flex-shrink: 0;
+}
+
+.parent-table a,
+.result-back {
+  color: var(--p-accent-ink);
+  font-weight: 600;
+}
+
+/* A reading result's screen (SPEC §5.3). */
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-14);
+}
+
+.result-panel {
+  align-self: stretch;
+}
+
+.result-questions,
+.result-choices {
+  display: flex;
+  flex-direction: column;
+}
+
+.result-questions {
+  gap: var(--space-18);
+  padding-left: var(--space-18);
+}
+
+.result-choices {
+  gap: var(--space-8);
+  padding: var(--space-8) 0 0;
+  list-style: none;
+  font-size: var(--text-14);
+}
+
+.result-choices li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.result-right {
+  border: 1px solid var(--p-accent-ink);
+  color: var(--p-accent-ink);
+}
+
 @media (min-width: 768px) {
   .parent-hero {
     gap: var(--space-16);

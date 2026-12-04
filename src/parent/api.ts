@@ -101,6 +101,21 @@ export interface ResultRow {
   createdAt: string
 }
 
+/** A reading result as it was recorded (SPEC §6.8, D14); `picked` and `right` are choice ids. */
+export interface ReadingResult {
+  kind: 'reading'
+  title: string
+  questions: {
+    text: string
+    choices: { id: number; text: string }[]
+    picked: number
+    right: number
+  }[]
+}
+
+/** One result as the Worker sends it. The portal has a screen for a reading result only (SPEC §5.3). */
+export type ResultDetail = ReadingResult | { kind: 'math' | 'spelling' }
+
 export interface LogEntry {
   id: number
   at: string
@@ -238,6 +253,8 @@ export const getDays = (today: string = localDay()) =>
   scoped<{ days: string[] }>('/api/parent/days', undefined, { today })
 
 export const listResults = () => scoped<{ results: ResultRow[] }>('/api/parent/results')
+
+export const getResult = (id: number) => scoped<{ result: ResultDetail }>(`/api/parent/results/${id}`)
 
 export const listLog = () => scoped<{ entries: LogEntry[] }>('/api/parent/log')
 
