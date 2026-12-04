@@ -1,4 +1,4 @@
-// Answer entry on the number pad (SPEC §5.1): pure helpers for the assignment screen.
+// Answer entry on the number pad (SPEC §5.1): pure helpers for the math assignment screen.
 // `typed` holds her digits in the order she tapped them; the boxes and her answer derive from it.
 import type { Operation, Problem } from '../engine'
 

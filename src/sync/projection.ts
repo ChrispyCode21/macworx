@@ -73,7 +73,7 @@ export function project(state: WorkerState, queue: QueuedResult[]): WorkerState 
   return queue.reduce(apply, state)
 }
 
-/** What a finished assignment with `correct` right answers earns on `today`, after the unsent results. */
+/** What a finished math assignment with `correct` right answers earns on `today`, after the unsent results. */
 export function nextResult(
   state: WorkerState,
   queue: QueuedResult[],
@@ -84,7 +84,7 @@ export function nextResult(
 }
 
 /**
- * The most a finished assignment could pay today (SPEC §6.4): 20 correct, so the base and the accuracy bonus,
+ * The most a finished math assignment could pay today (SPEC §6.4): 20 correct, so the base and the accuracy bonus,
  * plus the streak bonus when it would be her first finished assignment of the day, with the unsent results
  * applied. Without the Worker's numbers (`null`) there is no streak bonus (§6.8). Every mix pays the same.
  */

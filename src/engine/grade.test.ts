@@ -10,7 +10,7 @@ describe('grade (SPEC §6.6)', () => {
   it('G6: 15 of 20 (75%) → Improving', () => expect(grade(15, 20)).toBe('Improving'))
   it('G7: 0 of 20 (0%) → Improving', () => expect(grade(0, 20)).toBe('Improving'))
 
-  it('uses exact cutoffs for other problem counts', () => {
+  it('uses exact cutoffs for other sizes', () => {
     expect(grade(9, 10)).toBe('Great')
     expect(grade(8, 9)).toBe('Good') // 88.9%
     expect(grade(4, 5)).toBe('Good')

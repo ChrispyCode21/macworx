@@ -366,7 +366,7 @@ function storedAnswers(row: StoredResult): number[] | null {
   }
 }
 
-/** One result with its problems, her answers and the right answers (SPEC §8). */
+/** A math result with its problems, her answers and the right answers (SPEC §8). */
 function resultView(row: StoredResult & { seed: number }, answers: number[]) {
   const mix = storedMix(row.mix)
   const problems = generateMathAssignment(row.seed, mix ?? undefined)
@@ -439,7 +439,7 @@ function spellingView(row: StoredResult) {
   }
 }
 
-/** GET /api/parent/results/:id: one recorded result with its problems. */
+/** GET /api/parent/results/:id: one recorded result, with its problems, questions or words. */
 export async function getResult(req: ParentRequest): Promise<Response> {
   const { db, params } = req
   const childId = await childOf(req)

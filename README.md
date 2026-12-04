@@ -8,7 +8,7 @@ It's built around one rule: effort earns rewards, and nothing is ever taken away
 
 ## What's in it
 
-- **Assignments** in school subjects, starting with math; reading, spelling and phonics come next.
+- **Assignments** in math, reading and spelling.
 - **Macaronis** for every right answer, plus bonuses for accuracy and streaks.
 - **Daily streaks** for practicing day after day.
 - **A rewards shop** where Macaronis turn into real rewards.

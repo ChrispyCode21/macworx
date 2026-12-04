@@ -119,7 +119,7 @@ export const getWorkerState = (): WorkerState | null => read(STATE, isState)
 export const setWorkerState = (state: WorkerState): void => write(STATE, state)
 
 /**
- * The mix of the last assignment she started on this iPad, for "Same as last time" (SPEC §5.1 step 2, §6.8). It is
+ * The mix of the last math assignment she started on this iPad, for "Same as last time" (SPEC §5.1 step 2, §6.8). It is
  * kept on an iPad that isn't paired too, and `forgetDeviceKey` leaves it: it holds nothing of hers.
  */
 export const getLastMix = (): Mix | null => read(LAST_MIX, isMix)

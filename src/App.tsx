@@ -32,7 +32,7 @@ type Screen =
   | { name: 'reading'; attempt: number; passage: ReadingPassage }
   | { name: 'spelling'; attempt: number; words: AssignedWord[] }
   | { name: 'mix'; initial?: MixOf }
-  | { name: 'assignment'; seed: number; mix: MixOf }
+  | { name: 'math'; seed: number; mix: MixOf }
   | { name: 'result'; outcome: Outcome; mix?: MixOf; recorded?: true }
 
 /** A seed for a device that isn't paired: it practices and saves nothing (SPEC §6.8). */
@@ -82,7 +82,7 @@ function ChildApp() {
     let seed = takeSeed()
     if (seed === null && getDeviceKey()) {
       await sync()
-      // She went somewhere else meanwhile: don't pull her into an assignment.
+      // She went somewhere else meanwhile: don't pull her into a math assignment.
       if (shown.current !== from) return void (starting.current = false)
       seed = takeSeed()
     }
@@ -94,7 +94,7 @@ function ChildApp() {
       setScreen({ name: 'mix', initial: mix })
     } else {
       setLastMix(mix)
-      setScreen({ name: 'assignment', seed, mix })
+      setScreen({ name: 'math', seed, mix })
     }
   }
   // Subjects open their practice screens. On a paired device, Reading is a paid assignment: the Worker hands out the
@@ -246,7 +246,7 @@ function ChildApp() {
       )
     case 'pair':
       return <Pair onDone={home} />
-    case 'assignment':
+    case 'math':
       return (
         <MathAssignment
           key={screen.seed}
