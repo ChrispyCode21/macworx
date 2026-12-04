@@ -150,7 +150,8 @@ export function createClipRun({
       return step()
     }
     if (!again) now.missed.add(call.id)
-    if (result.error === 'busy') return step()
+    // `busy` about the old text of a word queued again is not a miss: the word is still to be asked.
+    if (result.error === 'busy' && again) return step()
     const stop = result.error === 'no_audio' ? 'unavailable' : stopFor(result.error)
     if (stop) return end(now, stop)
     now.inARow += 1

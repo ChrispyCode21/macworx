@@ -143,11 +143,30 @@ describe('createClipRun', () => {
   it('stops after 3 words in a row with no clip, with no 4th call', async () => {
     expect(AUDIO_MISSES_IN_A_ROW).toBe(3)
     const miss = no('speech_failed')
-    const h = await pressed(words(5), miss, no('unknown_word'), no('busy'), miss, miss)
-    expect(h.asked()).toEqual([1, 2, 3, 4, 5])
-    const stopped = await pressed(words(5), miss, miss, miss)
-    expect(stopped.asked()).toEqual([1, 2, 3])
-    expect(stopped.lines()).toEqual([COPY.audioStillNeed(5)])
+    for (const third of [miss, no('busy')]) {
+      const stopped = await pressed(words(5), miss, miss, third)
+      expect(stopped.asked()).toEqual([1, 2, 3])
+      expect(stopped.lines()).toEqual([COPY.audioStillNeed(5)])
+    }
+  })
+
+  it('leaves the count of misses where it was for a word that is gone', async () => {
+    const miss = no('speech_failed')
+    const h = await pressed(words(6), miss, miss, no('unknown_word'), miss)
+    expect(h.asked()).toEqual([1, 2, 3, 4])
+    expect(h.lines()).toEqual([COPY.audioStillNeed(5)])
+  })
+
+  it('leaves the count of misses where it was for a busy answer about a word edited during its call', async () => {
+    const miss = no('speech_failed')
+    const h = await pressed(words(4), miss, miss)
+    h.run.afterEdit(word(3, 'w3'))
+    await h.answer(no('busy'))
+    // The edited word waits behind the rest of the queue.
+    expect(h.asked()).toEqual([1, 2, 3, 4])
+    await h.answer(miss)
+    expect(h.asked()).toEqual([1, 2, 3, 4])
+    expect(h.lines()).toEqual([COPY.audioStillNeed(4)])
   })
 
   it('starts the count of misses again after a clip is made', async () => {
