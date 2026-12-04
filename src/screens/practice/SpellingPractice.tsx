@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { COPY } from '../../copy'
 import { checkSpelling } from '../../engine'
+import { loadClips, type Clips } from '../../practice/clips'
 import { CheckIcon, PlayIcon, Volume2Icon } from '../../practice/icons'
 import { SPELLING_WORDS } from '../../practice/samples'
 import { speakWord, stopSpeaking } from '../../practice/speech'
 import type { HomeNumbers, PracticeChild } from '../../sync/projection'
-import { finishSpelling } from '../../sync/spelling'
+import { fetchClip, finishSpelling } from '../../sync/spelling'
 import type { AssignedWord, SpellingResult } from '../../sync/spelling'
 import { Button } from '../../ui/Button'
 import { PracticePanel } from '../../ui/PracticePanel'
@@ -59,11 +60,30 @@ export function SpellingPractice({ numbers, child, onBack, words, attempt, onDon
   const playRef = useRef<HTMLButtonElement>(null)
   const shownIndex = useRef(index)
   const sendingRef = useRef(false)
+  const clips = useRef<Clips | null>(null)
+
+  // The assignment's clips are fetched as it opens; the sample's words have none (SPEC §5.7 step 2).
+  useEffect(() => {
+    if (!words) return
+    const loaded = loadClips(
+      words.map((w) => w.audio),
+      fetchClip,
+    )
+    clips.current = loaded
+    return () => {
+      loaded.close()
+      clips.current = null
+    }
+  }, [words])
 
   // What she was hearing never carries over to the next word, into the finished panel, or out of the screen.
   useEffect(() => {
-    stopSpeaking()
-    return stopSpeaking
+    const quiet = () => {
+      stopSpeaking()
+      clips.current?.stop()
+    }
+    quiet()
+    return quiet
   }, [index, finished, result, voided, disconnected])
 
   // Next unmounts, so focus would fall to the page. Send it to the new word's Play word.
@@ -76,6 +96,14 @@ export function SpellingPractice({ numbers, child, onBack, words, attempt, onDon
   const item = list[index]
   const last = index === count - 1
   const right = checked && checkSpelling(typed, item.word, item.alternates)
+
+  // Straight from the tap: the word's clip, or else the iPad's own voice.
+  const play = () => {
+    stopSpeaking()
+    const say = () => speakWord(item.word, item.sentence)
+    if (clips.current) clips.current.play(index, say)
+    else say()
+  }
 
   const finish = async () => {
     if (sendingRef.current) return
@@ -163,12 +191,7 @@ export function SpellingPractice({ numbers, child, onBack, words, attempt, onDon
         <PracticePanel className="practice-spelling">
           <div className="practice-listen">
             <p className="practice-eyebrow">{COPY.spellingEyebrow}</p>
-            <Button
-              ref={playRef}
-              variant="play"
-              aria-label={COPY.playWord}
-              onClick={() => speakWord(item.word, item.sentence)}
-            >
+            <Button ref={playRef} variant="play" aria-label={COPY.playWord} onClick={play}>
               <PlayIcon />
             </Button>
             <div className="practice-listen-text">

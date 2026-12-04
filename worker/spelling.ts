@@ -34,6 +34,7 @@ interface WordRow {
   word: string
   sentence: string
   alternates: string
+  audio: string | null
 }
 
 interface AttemptWord {
@@ -41,21 +42,29 @@ interface AttemptWord {
   word: string
   sentence: string
   alternates: string[]
+  audio: string | null
 }
 
 /** The words with these ids, in the order given; a word that is gone is left out. */
 async function wordsOf(db: D1Database, ids: number[]): Promise<AttemptWord[]> {
   const { results } = await db
     .prepare(
-      `SELECT w.id, w.word, w.sentence, w.alternates FROM json_each(?) j JOIN words w ON w.id = j.value ORDER BY j.key`,
+      `SELECT w.id, w.word, w.sentence, w.alternates, w.audio FROM json_each(?) j JOIN words w ON w.id = j.value
+       ORDER BY j.key`,
     )
     .bind(JSON.stringify(ids))
     .all<WordRow>()
   return results.map((w) => ({ ...w, alternates: JSON.parse(w.alternates) as string[] }))
 }
 
-/** What the iPad gets of a word: exactly these four things (SPEC §6.11). */
-const forIpad = ({ id, word, sentence, alternates }: AttemptWord) => ({ id, word, sentence, alternates })
+/** What the iPad gets of a word: exactly these five things (SPEC §6.11). */
+const forIpad = ({ id, word, sentence, alternates, audio }: AttemptWord) => ({
+  id,
+  word,
+  sentence,
+  alternates,
+  audio,
+})
 
 /** POST /api/spelling/start: her next words and an attempt to answer them. */
 export async function postSpellingStart({ db, device, childId, now }: ChildRequest): Promise<Response> {
@@ -140,7 +149,7 @@ interface StoredSpelling {
   detail: string
 }
 
-interface SnapshotWord extends AttemptWord {
+interface SnapshotWord extends Omit<AttemptWord, 'audio'> {
   typed: string
   matched: boolean
 }
@@ -214,7 +223,7 @@ export async function postSpellingResult({
   const clockWrong = day !== body.day
   // The words as they are now, kept with the result so a later edit or delete can't change it (SPEC §6.8, D15).
   const detail = JSON.stringify({
-    words: words.map((w, i) => ({
+    words: words.map(({ audio: _clip, ...w }, i) => ({
       ...w,
       typed: typed[i],
       matched: checkSpelling(typed[i]!, w.word, w.alternates),

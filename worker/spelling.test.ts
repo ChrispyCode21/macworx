@@ -88,11 +88,15 @@ describe('POST /api/spelling/start', () => {
     )
   })
 
-  it('E12: each word has its id, word, sentence and alternates, and nothing else', async () => {
-    await words(1)
-    await t.db.prepare('UPDATE words SET alternates = \'["wax"]\', grade = 3').run()
+  it('E12: each word has its id, word, sentence, alternates and clip name, and nothing else', async () => {
+    await words(2)
+    await t.db.prepare('UPDATE words SET alternates = \'["wax"]\', grade = 3 WHERE id = 1').run()
+    await t.db.prepare("UPDATE words SET audio = 'words/abc.mp3' WHERE id = 1").run()
     const { body } = await start()
-    expect(body.words).toEqual([{ id: 1, word: 'wa', sentence: 'Say wa.', alternates: ['wax'] }])
+    expect(body.words).toEqual([
+      { id: 1, word: 'wa', sentence: 'Say wa.', alternates: ['wax'], audio: 'words/abc.mp3' },
+      { id: 2, word: 'wb', sentence: 'Say wb.', alternates: [], audio: null },
+    ])
     expect(Object.keys(body).sort()).toEqual(['attempt', 'words'])
   })
 

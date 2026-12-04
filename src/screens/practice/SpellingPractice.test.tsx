@@ -53,9 +53,9 @@ describe('SpellingPractice', () => {
 
   it("with the Worker's words it is that many words long, not 8", () => {
     const words = [
-      { id: 4, word: 'friend', sentence: '', alternates: [] },
-      { id: 9, word: 'colour', sentence: '', alternates: ['color'] },
-      { id: 12, word: 'said', sentence: '', alternates: [] },
+      { id: 4, word: 'friend', sentence: '', alternates: [], audio: null },
+      { id: 9, word: 'colour', sentence: '', alternates: ['color'], audio: null },
+      { id: 12, word: 'said', sentence: '', alternates: [], audio: null },
     ]
     const html = renderToStaticMarkup(
       <SpellingPractice words={words} attempt={5} onDone={() => {}} onBack={() => {}} />,
