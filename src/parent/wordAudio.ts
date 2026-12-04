@@ -54,6 +54,8 @@ function newRun(fromButton: boolean) {
     queue: [] as number[],
     made: new Set<number>(),
     missed: new Set<number>(),
+    /** Ids a list read left out because an earlier run's call for them was still on its way. */
+    pending: new Set<number>(),
     inARow: 0,
     reads: 0,
     readTrouble: false,
@@ -94,6 +96,7 @@ export function createClipRun({
     ended.over = true
     // A word whose call is still on its way counts as without a clip.
     if (calling?.run === ended) ended.missed.add(calling.id)
+    for (const id of ended.pending) ended.missed.add(id)
     for (const id of ended.queue) ended.missed.add(id)
     ended.queue = []
     const left = ended.missed.size
@@ -129,7 +132,11 @@ export function createClipRun({
   const answered = (result: ParentResult<unknown>) => {
     const call = calling
     calling = null
-    if (!call || call.run !== run || call.run.over) return step()
+    if (!call || call.run !== run || call.run.over) {
+      // An earlier run's call that the run under way left a word to: with no clip from it, the word is asked again.
+      if (call && run && !run.over && run.pending.delete(call.id) && !result.ok) add(run, call.id)
+      return step()
+    }
     const now = call.run
     // An edit made during the call queued the word again: this answer is about its old text.
     const again = now.queue.includes(call.id)
@@ -160,9 +167,12 @@ export function createClipRun({
       if (to.over) return
       to.reads -= 1
       if (result.ok) {
-        for (const id of idsToClip(result.body.words, sent))
+        for (const id of idsToClip(result.body.words, sent)) {
           // A list read before a clip was made, or while it is being made, still shows the word without one.
-          if (!to.made.has(id) && !(calling?.run === to && calling.id === id)) add(to, id)
+          if (to.made.has(id)) continue
+          if (calling?.id !== id) add(to, id)
+          else if (calling.run !== to) to.pending.add(id)
+        }
       } else {
         const stop = stopFor(result.error)
         if (stop) return end(to, stop)

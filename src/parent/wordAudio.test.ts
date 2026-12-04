@@ -234,4 +234,41 @@ describe('createClipRun', () => {
     await h.answer(ok)
     expect(h.lines()).toEqual([COPY.audioMade(1)])
   })
+
+  /** Word 2's call is on its way when a save's read ends the run; the button then starts another that lists it. */
+  async function pressedDuringAnEarlierCall() {
+    const h = await pressed(words(2), ok)
+    h.run.afterSave(words(2))
+    await h.read(no('offline') as ListAnswer)
+    h.run.makeMissing()
+    await h.read(listed([word(1, 'w1', 'words/a.mp3'), word(2, 'w2')]))
+    expect(h.asked()).toEqual([1, 2])
+    expect(h.state()).toEqual({ status: 'checking' })
+    return h
+  }
+
+  it('does not pay again for a word whose call from an earlier run makes its clip', async () => {
+    const h = await pressedDuringAnEarlierCall()
+    await h.answer(ok)
+    expect(h.asked()).toEqual([1, 2])
+    expect(h.lines()).toEqual([COPY.audioAll])
+  })
+
+  it('asks once more for a word whose call from an earlier run gets no clip', async () => {
+    const h = await pressedDuringAnEarlierCall()
+    await h.answer(no('speech_failed'))
+    expect(h.asked()).toEqual([1, 2, 2])
+    await h.answer(ok)
+    expect(h.asked()).toEqual([1, 2, 2])
+    expect(h.lines()).toEqual([COPY.audioMade(1)])
+  })
+
+  it('counts a word left to an earlier call as still needing audio when the run ends first', async () => {
+    const h = await pressedDuringAnEarlierCall()
+    h.run.makeMissing()
+    await h.read(no('offline') as ListAnswer)
+    expect(h.lines()).toEqual([COPY.parentOffline, COPY.audioStillNeed(1)])
+    await h.answer(ok)
+    expect(h.asked()).toEqual([1, 2])
+  })
 })
