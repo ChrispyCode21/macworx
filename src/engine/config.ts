@@ -25,8 +25,8 @@ export const GRADES = [
 
 export type Grade = (typeof GRADES)[number]['label']
 
-/** Problems per assignment, by operation (SPEC §6.2). */
-export const ASSIGNMENT = {
+/** Problems per math assignment, by operation (SPEC §6.2). */
+export const MATH_ASSIGNMENT = {
   addition: 7,
   subtraction: 7,
   multiplication: 6,
@@ -54,8 +54,9 @@ export const VOICE = {
   audioPrefix: 'words/',
 } as const
 
-/** Problems in one assignment. */
-export const ASSIGNMENT_SIZE = ASSIGNMENT.addition + ASSIGNMENT.subtraction + ASSIGNMENT.multiplication
+/** Problems in one math assignment. */
+export const MATH_ASSIGNMENT_SIZE =
+  MATH_ASSIGNMENT.addition + MATH_ASSIGNMENT.subtraction + MATH_ASSIGNMENT.multiplication
 
 /** The largest answer a result may carry; the Worker refuses anything above it. */
 export const MAX_ANSWER = 999_999

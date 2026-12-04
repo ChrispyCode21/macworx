@@ -1,5 +1,5 @@
 // The math problem generator (SPEC §6.1, §6.2).
-import { ASSIGNMENT, ASSIGNMENT_SIZE, GENERATOR, LEVELS, MAX_PICKS, RANGES } from './config'
+import { GENERATOR, LEVELS, MATH_ASSIGNMENT, MATH_ASSIGNMENT_SIZE, MAX_PICKS, RANGES } from './config'
 import { createRng, type Rng } from './random'
 
 export type Operation = 'addition' | 'subtraction' | 'multiplication' | 'division'
@@ -57,18 +57,18 @@ function generateProblem(operation: Exclude<Operation, 'division'>, rng: Rng): P
 }
 
 /**
- * The assignment for a seed: the same seed always gives the same problems in the same order.
+ * The math assignment for a seed:the same seed always gives the same problems in the same order.
  * The seed is a whole number from 0 to 2^32 − 1; anything else would be silently folded onto another
  * seed (every fraction onto 0), so it's rejected. With no mix it is the fixed mix (SPEC §6.1): the same
  * draws in the same order as every earlier version, because saved results are re-scored from the seed.
  */
-export function generateAssignment(seed: number, mix?: Mix): Problem[] {
+export function generateMathAssignment(seed: number, mix?: Mix): Problem[] {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw new RangeError(`Seed must be a whole number from 0 to 2^32 − 1: ${seed}`)
   if (mix !== undefined) return generateMix(seed, mix)
   const rng = createRng(seed)
-  const operations = (Object.keys(ASSIGNMENT) as (keyof typeof ASSIGNMENT)[]).flatMap((op) =>
-    Array.from({ length: ASSIGNMENT[op] }, () => op),
+  const operations = (Object.keys(MATH_ASSIGNMENT) as (keyof typeof MATH_ASSIGNMENT)[]).flatMap((op) =>
+    Array.from({ length: MATH_ASSIGNMENT[op] }, () => op),
   )
   const problems = operations.map((op) => generateProblem(op, rng))
   // Fisher–Yates shuffle, with the same seeded generator.
@@ -107,8 +107,8 @@ function pickProblem(pick: Pick, rng: Rng): Problem {
 
 /** The problems each of `picks` picks gets, in pick order: 20 split evenly, leftovers one each to the earliest (§6.2). */
 export function pickSizes(picks: number): number[] {
-  const share = Math.floor(ASSIGNMENT_SIZE / picks)
-  const extra = ASSIGNMENT_SIZE % picks
+  const share = Math.floor(MATH_ASSIGNMENT_SIZE / picks)
+  const extra = MATH_ASSIGNMENT_SIZE % picks
   return Array.from({ length: picks }, (_, i) => share + (i < extra ? 1 : 0))
 }
 

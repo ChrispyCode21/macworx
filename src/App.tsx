@@ -18,7 +18,7 @@ import { startReading, type ReadingPassage } from './sync/reading'
 import { startSpelling, type AssignedWord } from './sync/spelling'
 import { endSeed, localDay, sync, takeSeed } from './sync/sync'
 import { ReadingAssignment } from './screens/practice/ReadingAssignment'
-import { Assignment } from './screens/Assignment'
+import { MathAssignment } from './screens/MathAssignment'
 import { Home } from './screens/Home'
 import { Mix } from './screens/Mix'
 import { ReadingPractice } from './screens/practice/ReadingPractice'
@@ -248,12 +248,12 @@ function ChildApp() {
       return <Pair onDone={home} />
     case 'assignment':
       return (
-        <Assignment
+        <MathAssignment
           key={screen.seed}
           seed={screen.seed}
           mix={screen.mix}
           numbers={numbers}
-          // Read when the assignment opens; Assignment keeps it for the whole assignment.
+          // Read when the assignment opens; MathAssignment keeps it for the whole assignment.
           child={currentChild()}
           onFinish={(answers, correct) => {
             // One clock reading, so the streak bonus is priced on the day the result is dated.

@@ -1,7 +1,7 @@
 // Two children in one household: no parent or child route reads or writes the other child's data (#81).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearAccessKeys } from './access'
-import { generateAssignment } from '../src/engine'
+import { generateMathAssignment } from '../src/engine'
 import { accessToken } from './test/access-keys'
 import { CHILD2_KEY, createTestDb, DEVICE_KEY } from './test/db'
 
@@ -24,7 +24,7 @@ const parent = (method: string, path: string, body?: unknown, child: number | nu
 async function finish(key: string, day = '2026-10-17', correct = 20) {
   const { body } = await t.call('POST', '/api/seeds', { key, now: at(day) })
   const seed = body.seeds[0] as number
-  const answers = generateAssignment(seed).map((p, i) => (i < correct ? p.answer : p.answer + 1))
+  const answers = generateMathAssignment(seed).map((p, i) => (i < correct ? p.answer : p.answer + 1))
   return t.call('POST', '/api/results', { key, body: { seed, day, answers }, now: at(day) })
 }
 
@@ -74,7 +74,7 @@ describe('child routes act for the device child', () => {
   it('refuses another device seed', async () => {
     const { body } = await t.call('POST', '/api/seeds', { key: DEVICE_KEY })
     const seed = body.seeds[0] as number
-    const answers = generateAssignment(seed).map((p) => p.answer)
+    const answers = generateMathAssignment(seed).map((p) => p.answer)
     const sent = await t.call('POST', '/api/results', {
       key: CHILD2_KEY,
       body: { seed, day: '2026-10-17', answers },
@@ -112,7 +112,7 @@ describe('child routes act for the device child', () => {
     const recorded = (await t.db
       .prepare('SELECT seed, day FROM results')
       .first<{ seed: number; day: string }>())!
-    const answers = generateAssignment(recorded.seed).map((p) => p.answer)
+    const answers = generateMathAssignment(recorded.seed).map((p) => p.answer)
     const before = [await row(1), await row(2)]
     const sent = await t.call('POST', '/api/results', {
       key: CHILD2_KEY,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearAccessKeys, parentEmail } from './access'
 import { accessToken, AUD, certsWithUnusableKey, KID, ROTATED_KID, TEAM, testCerts } from './test/access-keys'
-import { generateAssignment } from '../src/engine'
+import { generateMathAssignment } from '../src/engine'
 import { postStreak } from './parent'
 import { createTestDb, DEVICE_KEY, OTHER_KEY } from './test/db'
 
@@ -822,7 +822,7 @@ describe('parent API', () => {
       expect((await child())?.balance).toBe(40)
       const { body: seeds } = await t.call('POST', '/api/seeds')
       const seed = seeds.seeds[0] as number
-      const answers = generateAssignment(seed).map((p) => p.answer)
+      const answers = generateMathAssignment(seed).map((p) => p.answer)
       const { status, body } = await t.call('POST', '/api/results', {
         body: { seed, day: '2026-10-17', answers },
       })
@@ -834,7 +834,7 @@ describe('parent API', () => {
 
   describe('recorded results (SPEC §5.3, §8)', () => {
     const SEED = 4242
-    const right = generateAssignment(SEED).map((p) => p.answer)
+    const right = generateMathAssignment(SEED).map((p) => p.answer)
     /** Answers with the first `n` of `count` right and the rest one too high. */
     const withCorrect = (n: number, count = 20) => right.slice(0, count).map((a, i) => (i < n ? a : a + 1))
     const child = () =>
@@ -918,7 +918,7 @@ describe('parent API', () => {
         correct: 15,
         finished: true,
       })
-      const problems = generateAssignment(SEED)
+      const problems = generateMathAssignment(SEED)
       expect(body.result.problems).toEqual(
         problems.map((p, i) => ({
           operation: p.operation,
@@ -942,7 +942,7 @@ describe('parent API', () => {
       ]
       const { body: seeds } = await t.call('POST', '/api/seeds')
       const seed = seeds.seeds[0] as number
-      const problems = generateAssignment(seed, mix as never)
+      const problems = generateMathAssignment(seed, mix as never)
       const sent = await t.call('POST', '/api/results', {
         body: { seed, day: '2026-10-17', answers: problems.map((p) => p.answer), mix },
       })
@@ -976,7 +976,7 @@ describe('parent API', () => {
       const { body: seeds } = await t.call('POST', '/api/seeds')
       const [earlySeed, fullSeed] = seeds.seeds as number[]
       const record = async (seed: number, count: number, nRight: number) => {
-        const problems = generateAssignment(seed)
+        const problems = generateMathAssignment(seed)
         const answers = problems.slice(0, count).map((p, i) => (i < nRight ? p.answer : p.answer + 1))
         const res = await t.call('POST', '/api/results', { body: { seed, day: '2026-10-17', answers } })
         expect(res.status).toBe(201)

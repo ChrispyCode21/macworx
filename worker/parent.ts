@@ -1,5 +1,5 @@
 // The parent API (SPEC §5.3, §6.9, §8). Every route here runs only after parentEmail() accepted the request.
-import { addDays, dayNumber, generateAssignment } from '../src/engine'
+import { addDays, dayNumber, generateMathAssignment } from '../src/engine'
 import { storedMix } from './child'
 import { error, json, readJson, utcDay } from './http'
 import { logChange } from './admin-log'
@@ -369,7 +369,7 @@ function storedAnswers(row: StoredResult): number[] | null {
 /** One result with its problems, her answers and the right answers (SPEC §8). */
 function resultView(row: StoredResult & { seed: number }, answers: number[]) {
   const mix = storedMix(row.mix)
-  const problems = generateAssignment(row.seed, mix ?? undefined)
+  const problems = generateMathAssignment(row.seed, mix ?? undefined)
   return {
     id: row.id,
     kind: 'math' as const,

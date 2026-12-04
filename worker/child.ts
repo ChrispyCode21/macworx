@@ -1,13 +1,13 @@
 // The child API (SPEC §6.8, §8): her state, seeds, and recording results. The engine decides every number.
 import {
   addDays,
-  ASSIGNMENT_SIZE,
   checkAnswer,
   dayNumber,
-  generateAssignment,
+  generateMathAssignment,
   grade,
   isMix,
   leftEarlyPayout,
+  MATH_ASSIGNMENT_SIZE,
   MAX_ANSWER,
   nextStreak,
   payout,
@@ -169,7 +169,7 @@ function parseResult(body: unknown): ResultBody | 'bad_result' | 'bad_mix' {
   if (typeof body !== 'object' || body === null) return 'bad_result'
   const { seed, day, answers, mix } = body as Record<string, unknown>
   if (!isUint32(seed) || typeof day !== 'string' || !Array.isArray(answers)) return 'bad_result'
-  if (answers.length < 1 || answers.length > ASSIGNMENT_SIZE) return 'bad_result'
+  if (answers.length < 1 || answers.length > MATH_ASSIGNMENT_SIZE) return 'bad_result'
   const wholeNumbers = answers.every(
     (a) => typeof a === 'number' && Number.isInteger(a) && a >= 0 && a <= MAX_ANSWER,
   )
@@ -249,10 +249,10 @@ export async function postResult({ request, db, device, childId, now }: ChildReq
   const day = clampDay(body.day, seedRow.issued_day, now)
   // A day that had to be moved came from a wrong clock, so it doesn't touch the streak (§6.8, W7).
   const clockWrong = day !== body.day
-  const problems = generateAssignment(body.seed, body.mix)
+  const problems = generateMathAssignment(body.seed, body.mix)
   const answered = body.answers.length
   const correct = body.answers.filter((a, i) => checkAnswer(problems[i], a)).length
-  const finished = answered === ASSIGNMENT_SIZE
+  const finished = answered === MATH_ASSIGNMENT_SIZE
 
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
     const child = await db
@@ -273,7 +273,7 @@ export async function postResult({ request, db, device, childId, now }: ChildReq
         correct,
         size: answered,
       }))
-    else earned = leftEarlyPayout({ correct, answered, size: ASSIGNMENT_SIZE })
+    else earned = leftEarlyPayout({ correct, answered, size: MATH_ASSIGNMENT_SIZE })
 
     // One transaction: the child update applies only if nobody wrote since we read, and the other two
     // statements apply only if it did (they check for this write's new revision).

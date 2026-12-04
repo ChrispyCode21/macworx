@@ -3,13 +3,13 @@
 // or storage access.
 import {
   addDays,
-  ASSIGNMENT_SIZE,
   checkAnswer,
   dayNumber,
-  generateAssignment,
+  generateMathAssignment,
   grade,
   GRADES,
   leftEarlyPayout,
+  MATH_ASSIGNMENT_SIZE,
   MAX_ANSWER,
   nextStreak,
   payout,
@@ -34,7 +34,7 @@ function finishedPayout(state: WorkerState, day: string, correct: number) {
   const next = nextStreak({ streak: state.streak, lastDay }, streakDay)
   const earned = payout({
     correct,
-    size: ASSIGNMENT_SIZE,
+    size: MATH_ASSIGNMENT_SIZE,
     firstOfDay: next.firstOfDay,
     streak: next.streak,
   })
@@ -45,13 +45,13 @@ function finishedPayout(state: WorkerState, day: string, correct: number) {
 function apply(state: WorkerState, { seed, day, answers, mix }: QueuedResult): WorkerState {
   // The Worker's parseResult rules: a result it refuses is dropped at sync, so it isn't counted here.
   const wholeNumbers = answers.every((a) => Number.isInteger(a) && a >= 0 && a <= MAX_ANSWER)
-  if (answers.length < 1 || answers.length > ASSIGNMENT_SIZE || !wholeNumbers) return state
+  if (answers.length < 1 || answers.length > MATH_ASSIGNMENT_SIZE || !wholeNumbers) return state
   try {
     dayNumber(day)
-    const problems = generateAssignment(seed, mix)
+    const problems = generateMathAssignment(seed, mix)
     const correct = answers.filter((a, i) => problems[i] && checkAnswer(problems[i], a)).length
-    if (answers.length !== ASSIGNMENT_SIZE) {
-      const earned = leftEarlyPayout({ correct, answered: answers.length, size: ASSIGNMENT_SIZE })
+    if (answers.length !== MATH_ASSIGNMENT_SIZE) {
+      const earned = leftEarlyPayout({ correct, answered: answers.length, size: MATH_ASSIGNMENT_SIZE })
       return { ...state, balance: state.balance + earned.total }
     }
     const { next, earned } = finishedPayout(state, day, correct)
@@ -61,7 +61,7 @@ function apply(state: WorkerState, { seed, day, answers, mix }: QueuedResult): W
       streak: next.streak,
       lastDay: next.lastDay,
       completed: state.completed + 1,
-      latestGrade: grade(correct, ASSIGNMENT_SIZE),
+      latestGrade: grade(correct, MATH_ASSIGNMENT_SIZE),
     }
   } catch {
     return state
@@ -90,8 +90,9 @@ export function nextResult(
  */
 export function earnUpTo(state: WorkerState | null, queue: QueuedResult[], today: string): number {
   if (!state)
-    return payout({ correct: ASSIGNMENT_SIZE, size: ASSIGNMENT_SIZE, firstOfDay: false, streak: 0 }).total
-  return nextResult(state, queue, ASSIGNMENT_SIZE, today).total
+    return payout({ correct: MATH_ASSIGNMENT_SIZE, size: MATH_ASSIGNMENT_SIZE, firstOfDay: false, streak: 0 })
+      .total
+  return nextResult(state, queue, MATH_ASSIGNMENT_SIZE, today).total
 }
 
 export interface PracticeChild {

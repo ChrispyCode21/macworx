@@ -1,6 +1,6 @@
 // The reading assignment on the Worker (SPEC §5.6, §6.8, §6.10, §7.L). Passages here are tiny stand-ins.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { generateAssignment } from '../src/engine'
+import { generateMathAssignment } from '../src/engine'
 import { clearAccessKeys } from './access'
 import { accessToken } from './test/access-keys'
 import { pickQuestions, postReadingResult } from './reading'
@@ -228,7 +228,7 @@ describe('POST /api/reading/result', () => {
     const seeds = await t.call('POST', '/api/seeds')
     const seed = seeds.body.seeds[0]
     await t.call('POST', '/api/results', {
-      body: { seed, day: '2026-10-17', answers: generateAssignment(seed).map((p) => p.answer) },
+      body: { seed, day: '2026-10-17', answers: generateMathAssignment(seed).map((p) => p.answer) },
     })
     const { body } = await finish(2)
     expect(body.state).toMatchObject({ latestGrade: 'Improving', completed: 2 })

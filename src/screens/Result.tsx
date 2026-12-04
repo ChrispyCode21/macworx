@@ -1,5 +1,5 @@
 import { COPY, GRADE_COPY } from '../copy'
-import { ASSIGNMENT_SIZE, grade, leftEarlyPayout, type Payout } from '../engine'
+import { grade, MATH_ASSIGNMENT_SIZE, leftEarlyPayout, type Payout } from '../engine'
 import { Button } from '../ui/Button'
 
 type FinishedOutcome = { kind: 'finished'; correct: number; size: number; earned: Payout }
@@ -45,7 +45,7 @@ function Finished({ correct, size, earned }: FinishedOutcome) {
 }
 
 function LeftEarly({ answered, correct }: { answered: number; correct: number }) {
-  const earned = leftEarlyPayout({ correct, answered, size: ASSIGNMENT_SIZE })
+  const earned = leftEarlyPayout({ correct, answered, size: MATH_ASSIGNMENT_SIZE })
   return (
     <>
       <h1>{COPY.didProblems(answered)}</h1>
