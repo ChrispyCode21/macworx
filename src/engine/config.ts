@@ -4,7 +4,7 @@
 /** Macaroni payout (SPEC §6.4). */
 export const PAYOUT = {
   perCorrect: 1,
-  /** The base scales a result to an assignment of this many problems (SPEC §6.4). */
+  /** The base scales a result to an assignment of this size (SPEC §6.4). */
   baseScale: 20,
   /** Accuracy bonus: this percent of the base, rounded down. */
   accuracyBonusPercent: 20,

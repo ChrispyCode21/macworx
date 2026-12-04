@@ -606,8 +606,8 @@ The question engine is pure TypeScript: no React, no `fetch`, no D1, no clock an
 - `spellingPayout(result)`: the same, for a spelling assignment: the base is 1 Macaroni per correct word, never scaled (§6.4).
 - `checkWord(entry)` and `checkPassage(json)`: the rules of §6.11 and §6.10, answering with the entry or passage or with plain-language problems. The portal and the Worker both use them.
 - `speechText(word, sentence)`: the text sent to the voice for a word's clip (§6.11).
-- `leftEarlyPayout({ correct, answered, problemCount })`: the base-only payout for an assignment she leaves early (§6.4).
-- `grade(correct, total)`: §6.6.
+- `leftEarlyPayout({ correct, answered, size })`: the base-only payout for an assignment she leaves early (§6.4).
+- `grade(correct, size)`: §6.6.
 - `addDays(day, n)`: the calendar day `n` days after (or before) `day`.
 
 The Worker's child API (every route needs the iPad's device key):

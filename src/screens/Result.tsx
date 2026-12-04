@@ -2,7 +2,7 @@ import { COPY, GRADE_COPY } from '../copy'
 import { ASSIGNMENT_SIZE, grade, leftEarlyPayout, type Payout } from '../engine'
 import { Button } from '../ui/Button'
 
-type FinishedOutcome = { kind: 'finished'; correct: number; problemCount: number; earned: Payout }
+type FinishedOutcome = { kind: 'finished'; correct: number; size: number; earned: Payout }
 
 /** How an assignment went: finished, or left early (SPEC §5.1, §6.4, §6.6). */
 export type Outcome = FinishedOutcome | { kind: 'leftEarly'; answered: number; correct: number }
@@ -28,13 +28,13 @@ export function Result({ outcome, onAnother, onHome }: Props) {
   )
 }
 
-function Finished({ correct, problemCount, earned }: FinishedOutcome) {
-  const { heading, line } = GRADE_COPY[grade(correct, problemCount)]
+function Finished({ correct, size, earned }: FinishedOutcome) {
+  const { heading, line } = GRADE_COPY[grade(correct, size)]
   return (
     <>
       <h1>{heading}</h1>
       <p>{line}</p>
-      <p className="result-count">{COPY.rightCount(correct, problemCount)}</p>
+      <p className="result-count">{COPY.rightCount(correct, size)}</p>
       <p className="result-macaronis">
         {earned.accuracyBonus + earned.streakBonus > 0 &&
           COPY.bonus(earned.base, earned.accuracyBonus, earned.streakBonus)}
@@ -45,7 +45,7 @@ function Finished({ correct, problemCount, earned }: FinishedOutcome) {
 }
 
 function LeftEarly({ answered, correct }: { answered: number; correct: number }) {
-  const earned = leftEarlyPayout({ correct, answered, problemCount: ASSIGNMENT_SIZE })
+  const earned = leftEarlyPayout({ correct, answered, size: ASSIGNMENT_SIZE })
   return (
     <>
       <h1>{COPY.didProblems(answered)}</h1>

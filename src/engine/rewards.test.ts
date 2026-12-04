@@ -11,7 +11,7 @@ function dayAffordable(price: number) {
   for (let day = 1; day <= 400; day++) {
     const before = balance
     const result = nextStreak(state, addDays('2026-01-01', day - 1))
-    balance += payout({ correct: 20, problemCount: 20, ...result }).total
+    balance += payout({ correct: 20, size: 20, ...result }).total
     state = result
     if (balance >= price) return { day, before, after: balance }
   }

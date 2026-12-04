@@ -7,7 +7,7 @@ const TODAY = '2026-10-17'
 /** Finish one all-correct assignment today and return the streak and its streak bonus. */
 function finish(state: StreakState, today = TODAY) {
   const result = nextStreak(state, today)
-  const { streakBonus } = payout({ correct: 20, problemCount: 20, ...result })
+  const { streakBonus } = payout({ correct: 20, size: 20, ...result })
   return { ...result, streakBonus }
 }
 

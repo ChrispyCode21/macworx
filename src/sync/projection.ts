@@ -34,7 +34,7 @@ function finishedPayout(state: WorkerState, day: string, correct: number) {
   const next = nextStreak({ streak: state.streak, lastDay }, streakDay)
   const earned = payout({
     correct,
-    problemCount: ASSIGNMENT_SIZE,
+    size: ASSIGNMENT_SIZE,
     firstOfDay: next.firstOfDay,
     streak: next.streak,
   })
@@ -51,7 +51,7 @@ function apply(state: WorkerState, { seed, day, answers, mix }: QueuedResult): W
     const problems = generateAssignment(seed, mix)
     const correct = answers.filter((a, i) => problems[i] && checkAnswer(problems[i], a)).length
     if (answers.length !== ASSIGNMENT_SIZE) {
-      const earned = leftEarlyPayout({ correct, answered: answers.length, problemCount: ASSIGNMENT_SIZE })
+      const earned = leftEarlyPayout({ correct, answered: answers.length, size: ASSIGNMENT_SIZE })
       return { ...state, balance: state.balance + earned.total }
     }
     const { next, earned } = finishedPayout(state, day, correct)
@@ -90,8 +90,7 @@ export function nextResult(
  */
 export function earnUpTo(state: WorkerState | null, queue: QueuedResult[], today: string): number {
   if (!state)
-    return payout({ correct: ASSIGNMENT_SIZE, problemCount: ASSIGNMENT_SIZE, firstOfDay: false, streak: 0 })
-      .total
+    return payout({ correct: ASSIGNMENT_SIZE, size: ASSIGNMENT_SIZE, firstOfDay: false, streak: 0 }).total
   return nextResult(state, queue, ASSIGNMENT_SIZE, today).total
 }
 

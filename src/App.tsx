@@ -211,7 +211,7 @@ function ChildApp() {
               outcome: {
                 kind: 'finished',
                 correct: result.correct,
-                problemCount: result.answered,
+                size: result.answered,
                 earned: result.payout,
               },
               recorded: true,
@@ -236,7 +236,7 @@ function ChildApp() {
               outcome: {
                 kind: 'finished',
                 correct: result.correct,
-                problemCount: result.answered,
+                size: result.answered,
                 earned: result.payout,
               },
               recorded: true,
@@ -259,15 +259,15 @@ function ChildApp() {
             // One clock reading, so the streak bonus is priced on the day the result is dated.
             const now = new Date()
             const state = getWorkerState()
-            const problemCount = answers.length
+            const size = answers.length
             const earned =
               getDeviceKey() && state
                 ? nextResult(state, getQueue(), correct, localDay(now))
-                : payout({ correct, problemCount, firstOfDay: false, streak: 0 })
+                : payout({ correct, size, firstOfDay: false, streak: 0 })
             end(screen.seed, answers, now, screen.mix)
             setScreen({
               name: 'result',
-              outcome: { kind: 'finished', correct, problemCount, earned },
+              outcome: { kind: 'finished', correct, size, earned },
               mix: screen.mix,
             })
           }}
