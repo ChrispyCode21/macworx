@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { COPY } from './copy'
+import { COPY, GRADE_COPY } from './copy'
+
+describe('result copy', () => {
+  it('words the Improving line for every kind of assignment', () => {
+    expect(GRADE_COPY.Improving.line).toBe('Every try makes you better at this.')
+  })
+})
 
 describe('Math screen copy', () => {
   it('labels each operation and says what to do', () => {
