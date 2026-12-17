@@ -1,14 +1,11 @@
 // The upgrade from a 0009 database to 0010: `reading_attempts` gains a nullable `questions` (SPEC §6.10).
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrationStatements } from './test/db'
+import { migrate } from './test/db'
 
 let mf: Miniflare
 let db: D1Database
-const upTo9 = () => migrationStatements('0009_results_mix.sql').length
-const upgrade = async () => {
-  for (const sql of migrationStatements().slice(upTo9())) await db.prepare(sql).run()
-}
+const upgrade = () => migrate(db, '0010_reading_attempt_questions.sql', '0009_results_mix.sql')
 const run = (sql: string) => db.prepare(sql).run()
 const rows = async (sql: string) => (await db.prepare(sql).all()).results as Record<string, any>[]
 /** The running Worker's INSERT: named columns, nothing about questions. */
@@ -24,7 +21,7 @@ beforeEach(async () => {
     }),
   )
   db = (await mf.getD1Database('DB')) as unknown as D1Database
-  for (const sql of migrationStatements('0009_results_mix.sql')) await db.prepare(sql).run()
+  await migrate(db, '0009_results_mix.sql')
   await run("INSERT INTO devices (id, key_hash, label, created_at) VALUES (1, 'h1', 'A', 'x')")
   await run("INSERT INTO passages (id, title, minutes, body) VALUES (1, 'S', 1, 'One.')")
 })

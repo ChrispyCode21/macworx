@@ -1,14 +1,11 @@
 // The upgrade from a 0011 database to 0012: a `words` table (SPEC §6.11).
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrationStatements } from './test/db'
+import { migrate } from './test/db'
 
 let mf: Miniflare
 let db: D1Database
-const upTo11 = () => migrationStatements('0011_passage_source.sql').length
-const upgrade = async () => {
-  for (const sql of migrationStatements().slice(upTo11())) await db.prepare(sql).run()
-}
+const upgrade = () => migrate(db, '0012_words.sql', '0011_passage_source.sql')
 const run = (sql: string) => db.prepare(sql).run()
 const insert = (word: string, key = word, alternates = '[]') =>
   run(
@@ -24,7 +21,7 @@ beforeEach(async () => {
     }),
   )
   db = (await mf.getD1Database('DB')) as unknown as D1Database
-  for (const sql of migrationStatements('0011_passage_source.sql')) await db.prepare(sql).run()
+  await migrate(db, '0011_passage_source.sql')
 })
 afterEach(async () => {
   await mf.dispose()
