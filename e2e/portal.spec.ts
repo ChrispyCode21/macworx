@@ -381,7 +381,10 @@ test('a save that finishes after a child switch sends no more reads', async ({ p
   const calls = await portalApi(page)
   let release: () => void = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route('/api/parent/balance', async (route) => {
+  let saves = 0
+  // The call carries `?child=1`, which a pattern without the query doesn't match.
+  await page.route('/api/parent/balance?*', async (route) => {
+    saves++
     await held
     return route.fulfill({ json: { balance: 42 } })
   })
@@ -391,15 +394,19 @@ test('a save that finishes after a child switch sends no more reads', async ({ p
   await page.getByLabel('Reason · required').fill('A note')
   await page.getByRole('button', { name: /^Review/ }).click()
   await page.getByRole('button', { name: 'Confirm' }).click()
+  // Held open from here, so the switch happens while the save is still running.
+  await expect.poll(() => saves).toBe(1)
 
   await page.locator('.portal-switcher > button').click()
   await page.getByRole('list', { name: 'Choose a child' }).getByRole('button', { name: /^Bo/ }).click()
-  await expect.poll(() => reads(calls, 'log').length).toBe(2)
-  await page.waitForTimeout(200)
+  // Bo's log is the last of Bo's own reads, so any read after it comes from the save.
+  await expect.poll(() => reads(calls, 'log')).toContain('/api/parent/log?child=2')
   calls.length = 0
+  const saved = page.waitForResponse('/api/parent/balance?*')
   release()
+  await saved
   await page.waitForTimeout(300)
-  expect(calls.filter((c) => !c.startsWith('/api/parent/balance'))).toEqual([])
+  expect(calls).toEqual([])
 })
 
 test('Escape closes the child list', async ({ page }) => {
