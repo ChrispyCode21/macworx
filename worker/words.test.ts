@@ -279,6 +279,7 @@ describe('PATCH /api/parent/words/:id', () => {
     await add({ word: 'alpha' })
     const alpha = await idOf('alpha')
     const real = t.db
+    let deleted: Promise<unknown> | undefined
     const db = new Proxy(real, {
       get: (target, prop) => {
         if (prop !== 'prepare')
@@ -286,7 +287,7 @@ describe('PATCH /api/parent/words/:id', () => {
             ? (target as any)[prop].bind(target)
             : (target as any)[prop]
         return (sql: string) => {
-          if (sql.startsWith('UPDATE words')) void target.prepare('DELETE FROM words').run()
+          if (sql.startsWith('UPDATE words')) deleted = target.prepare('DELETE FROM words').run()
           return target.prepare(sql)
         }
       },
@@ -302,6 +303,9 @@ describe('PATCH /api/parent/words/:id', () => {
       now: new Date('2026-10-17T12:00:00Z'),
       params: { id: String(alpha) },
     } as Parameters<typeof patchWord>[0])
+    // Waited for, so it can't still be running when the test's database closes.
+    await deleted
+    expect(deleted).toBeDefined()
     expect([response.status, ((await response.json()) as { error: string }).error]).toEqual([
       404,
       'unknown_word',
