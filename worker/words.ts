@@ -198,21 +198,33 @@ export async function patchWord({ request, db, params, bucket }: ParentRequest):
   let before: string | null
   let after: { audio: string | null } | undefined
   try {
-    const statements = [
-      // The old clip's name, read in the same transaction as the write.
-      db.prepare('SELECT audio FROM words WHERE id = ?').bind(id),
-      db.prepare(`UPDATE words SET ${set.join(', ')} WHERE id = ? RETURNING audio`).bind(...values, id),
-    ]
+    // The old clip's name, read in the same transaction as the write.
+    const statements = [db.prepare('SELECT audio FROM words WHERE id = ?').bind(id)]
     // A change she could hear or be marked on voids the unchecked attempts that hold the word, in the same
-    // transaction (SPEC §6.11); saving the same text again, or a grade alone, doesn't.
-    const heard =
-      checked.entry.word !== stored.word ||
-      checked.entry.sentence !== stored.sentence ||
-      JSON.stringify(checked.entry.alternates) !== stored.alternates
-    if (heard) statements.push(voidAttempts(db, id))
+    // transaction (SPEC §6.11); saving the same text again, or a grade alone, doesn't. Like the clip, this compares
+    // against the row as it is then, so it runs before the write.
+    const marked = [...same]
+    const heard = [...spoken]
+    if ('alternates' in sent) {
+      marked.push('alternates = ?')
+      heard.push(JSON.stringify(checked.entry.alternates))
+    }
+    if (marked.length > 0)
+      statements.push(
+        voidAttempts(
+          db,
+          id,
+          ` AND EXISTS (SELECT 1 FROM words WHERE id = ? AND NOT (${marked.join(' AND ')}))`,
+          id,
+          ...heard,
+        ),
+      )
+    statements.push(
+      db.prepare(`UPDATE words SET ${set.join(', ')} WHERE id = ? RETURNING audio`).bind(...values, id),
+    )
     const results = await db.batch<{ audio: string | null }>(statements)
     before = results[0]!.results[0]?.audio ?? null
-    after = results[1]!.results[0]
+    after = results.at(-1)!.results[0]
   } catch (e) {
     // Another save took this word between the look above and the write.
     if (/UNIQUE/i.test(String(e))) return error(409, 'duplicate')
@@ -248,9 +260,9 @@ export async function deleteWord({ db, params, bucket }: ParentRequest): Promise
 }
 
 /** Removes the attempts she hasn't checked that hold this word, so her next start is new words (SPEC §6.11, E19). */
-const voidAttempts = (db: D1Database, wordId: number) =>
+const voidAttempts = (db: D1Database, wordId: number, onlyIf = '', ...values: unknown[]) =>
   db
     .prepare(
-      'DELETE FROM spelling_attempts WHERE used = 0 AND EXISTS (SELECT 1 FROM json_each(spelling_attempts.words) WHERE value = ?)',
+      `DELETE FROM spelling_attempts WHERE used = 0 AND EXISTS (SELECT 1 FROM json_each(spelling_attempts.words) WHERE value = ?)${onlyIf}`,
     )
-    .bind(wordId)
+    .bind(wordId, ...values)
