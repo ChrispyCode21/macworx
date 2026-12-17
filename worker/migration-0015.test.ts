@@ -1,14 +1,11 @@
 // The upgrade from a 0014 database to 0015: `words.audio` (SPEC §6.11).
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrationStatements } from './test/db'
+import { migrate } from './test/db'
 
 let mf: Miniflare
 let db: D1Database
-const upTo14 = () => migrationStatements('0014_id_floor.sql').length
-const upgrade = async () => {
-  for (const sql of migrationStatements().slice(upTo14())) await db.prepare(sql).run()
-}
+const upgrade = () => migrate(db, '0015_words_audio.sql', '0014_id_floor.sql')
 const run = (sql: string) => db.prepare(sql).run()
 
 beforeEach(async () => {
@@ -20,7 +17,7 @@ beforeEach(async () => {
     }),
   )
   db = (await mf.getD1Database('DB')) as unknown as D1Database
-  for (const sql of migrationStatements('0014_id_floor.sql')) await db.prepare(sql).run()
+  await migrate(db, '0014_id_floor.sql')
 })
 afterEach(async () => {
   await mf.dispose()
