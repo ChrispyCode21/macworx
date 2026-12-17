@@ -103,6 +103,63 @@ body {
   margin: 0;
 }
 
+/* app shell: start */
+/* Her app (SPEC §2, "Fixed screen"; src/ui/useAppShell.ts puts .child-app on <html>, the parent portal never has it). The page is the screen's size and never scrolls or zooms; the frames below fill it, and only the named panels scroll: the work areas below and the Reading passage (.practice-passage). */
+html.child-app {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  /* No pinch and no double-tap zoom; a drag still scrolls a panel. */
+  touch-action: pan-x pan-y;
+  /* iPadOS mustn't enlarge the text when it rotates. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Fixed to the viewport, so its size is always the screen's as the browser lays it out: no measured height to fall a frame behind a rotation. */
+.child-app body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.child-app #root {
+  height: 100%;
+}
+
+.child-app :is(.screen, .home, .practice) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The practice workspace shrinks to the room under the bar, so the actions row stays on screen. */
+.child-app .practice-work {
+  min-height: 0;
+}
+
+/* The work areas scroll inside the screen when they are taller than the room it leaves (portrait Spelling and Reading questions, a paid Reading pair on a short iPad, Home and the mix screen in portrait, Split View). */
+.child-app :is(.practice-activity, .home-main) {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Result and Pair are one panel: centered, and scrolling from the top if a window is too short (Split View). */
+.child-app .screen {
+  justify-content: flex-start;
+  overflow-y: auto;
+}
+
+.child-app .screen > :first-child {
+  margin-top: auto;
+}
+
+.child-app .screen > :last-child {
+  margin-bottom: auto;
+}
+/* app shell: end */
+
 button {
   font: inherit;
   color: inherit;

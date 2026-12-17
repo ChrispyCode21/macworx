@@ -24,6 +24,7 @@ import { Mix } from './screens/Mix'
 import { ReadingPractice } from './screens/practice/ReadingPractice'
 import { SpellingPractice } from './screens/practice/SpellingPractice'
 import { Result, type Outcome } from './screens/Result'
+import { useAppShell } from './ui/useAppShell'
 
 type Screen =
   | { name: 'home' }
@@ -62,6 +63,7 @@ function currentChild(): PracticeChild | undefined {
 }
 
 function ChildApp() {
+  useAppShell()
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   const [paired, setPaired] = useState(() => getDeviceKey() !== null)
   const [noSeeds, setNoSeeds] = useState(false)

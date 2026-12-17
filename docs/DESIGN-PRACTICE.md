@@ -69,7 +69,7 @@ These come from `scripts/check-conventions.mjs` and CLAUDE.md.
 - **Sizes come from the shared scale** in docs/DESIGN.md §3 (radius and spacing custom properties in `:root`, including `--space-40` and `--space-48` for this layout); use the tokens, not literal values (a literal radius, padding, margin or gap from the scale fails `src/cssTokens.test.ts`).
 - **All values are CSS px.** `:root` sets `font-size: 24px`, so rem and em would scale. Practice CSS uses px only, like the parent portal.
 - Letter-spacing is 0 unless the type scale gives a value.
-- **Frame:** a column that fills the viewport (`min-height: 100dvh`), background `--l-bg`:
+- **Frame:** a column exactly the viewport's size, background `--l-bg`. Her app is a fixed screen (SPEC §2): the page never scrolls, and the frame doesn't grow past the viewport (`src/index.css`, "app shell"):
   1. **Top bar**: 82 high, plus `env(safe-area-inset-top)` above it (section 6.1).
   2. **Workspace**: padding 24 40 0 plus the safe areas left and right. Flex column, gap 20, `flex: 1`. It holds:
      1. the heading block (90 high)
@@ -85,10 +85,10 @@ These come from `scripts/check-conventions.mjs` and CLAUDE.md.
 | Reading passage | `minmax(0, 746fr) minmax(0, 344fr)` |
 | Reading questions | `minmax(0, 1fr) minmax(0, 1fr)`. More than two questions wrap to new rows. |
 
-- **Below 1024 px wide** (a portrait iPad, 834 wide): one column, in DOM order. The free height is shared between the two rows, so the panels fill the viewport; the page scrolls only when the floors don't fit ("Fitting the viewport", below). The heading block and actions row stay as they are; if the title doesn't fit beside the progress, the progress drops below it.
+- **Below 1024 px wide** (a portrait iPad, 834 wide): one column, in DOM order. The free height is shared between the two rows, so the panels fill the viewport; the activity row scrolls inside the frame only when the floors don't fit ("Fitting the viewport", below). The heading block and actions row stay as they are; if the title doesn't fit beside the progress, the progress drops below it.
   - DOM order is: problem then pad; listen then choices; passage then companion; question 1 then question 2.
   - This is not in Figma. Today's assignment also stacks in portrait.
-- **Fitting the viewport.** The Math and Pair screens fit a tablet of any size without scrolling, and Spelling and Reading fit a landscape one, so the sizes that follow the viewport's height are a range: the size given here is the most, and a floor is the least. Number pad keys are 72 down to 48 (`--key-min`). They stay at 72 in the 1194x834 frame as drawn and wherever a landscape row has room; in portrait the two stacked panels share the spare height, so the keys give some back sooner (52 at 768x1024). The Pair screen's pad does the same, from 96 (`--key`) down to 48. Spelling and Reading change in one step: on a viewport 833 px high or less, a choice is 56 high (it is 78 above that), the play button is a 96 circle (112), the listen parts are 12 apart (20), a question card has 24 of padding (28) and 12 between its parts (16), and the Spelling panel has 24 of padding (32). In portrait the Spelling screen and the Reading questions stack and scroll. If a window is shorter than even the floors allow (Split View), the page scrolls. The passage text scrolls inside its panel (`overflow-y: auto`) when it is taller than the panel.
+- **Fitting the viewport.** The Math and Pair screens fit a tablet of any size without scrolling, and Spelling and Reading fit a landscape one, so the sizes that follow the viewport's height are a range: the size given here is the most, and a floor is the least. Number pad keys are 72 down to 48 (`--key-min`). They stay at 72 in the 1194x834 frame as drawn and wherever a landscape row has room; in portrait the two stacked panels share the spare height, so the keys give some back sooner (52 at 768x1024). The Pair screen's pad does the same, from 96 (`--key`) down to 48. Spelling and Reading change in one step: on a viewport 833 px high or less, a choice is 56 high (it is 78 above that), the play button is a 96 circle (112), the listen parts are 12 apart (20), a question card has 24 of padding (28) and 12 between its parts (16), and the Spelling panel has 24 of padding (32). In portrait the Spelling screen and the Reading questions stack, and the activity row scrolls inside the frame; the top bar, heading and actions row stay put. If a window is shorter than even the floors allow (Split View), the activity row scrolls the same way. The passage text scrolls inside its panel (`overflow-y: auto`) when it is taller than the panel.
 
 **Values the Figma frames do not give.** These are in the CSS, decided with the owner on 2026-11-08 (issue #191), except the key floor of 48. Only the pad panel's height and its tokens are pinned by tests:
 
@@ -427,7 +427,7 @@ On a paired iPad Reading is the paid assignment of SPEC §5.6, with the Worker's
 - **Note:** "Questions {a} and {b} of {total}." (or "Question {a} of {total}."); with no connection at Check, "Connect to Wi-Fi, then tap Check answers again."
 - **After Check** each question's chosen choice turns green or coral as in section 12, and the response line is the question's explanation when it has one, otherwise "The best answer is {letter}. {choice text}".
 - **Done** shows the Math result (SPEC §5.1 step 5) without "Do another one".
-- **Fit:** two cards of four choices do not fit a short landscape viewport at the sizes the sample fits at (they scroll by up to about 60 px at 1133x744, 1024x768 and 1194x834); the page scrolls, as in Split View.
+- **Fit:** two cards of four choices do not fit a short landscape viewport at the sizes the sample fits at (they scroll by up to about 60 px at 1133x744, 1024x768 and 1194x834); the activity row scrolls inside the frame, as in Split View.
 
 ## 13. Copy
 
@@ -573,4 +573,4 @@ Built as `src/screens/Mix.tsx` and the `.mix` block of `src/index.css` (the spac
 
 - **Side panel** (`aside`, fill `--l-summary`, radius 16, padding 24, column, gap 12): the title (24 / 500) from the pick count. With none: "Pick something to start" (24 / 500) and "Tap a problem that looks fun." (14, `--l-muted`). With picks, a list in pick order, each row 52 high, gap 8: the operation (16 / 500) over its level (14 / 400 `--l-muted`, gap 3) at the left and "{n} problems" (14 / 500) at the right, the numbers from the engine's `pickSizes`. Under a 1 px `--l-rule` rule (12 above and below): "20 problems" (24 / 500), "Mixed together into one practice." for 2 or 3 picks (15, `--l-muted`) and the earn chip (`--l-pick` pill, padding 8 12, gap 8, coins 22 + "Earn up to X Macaronis." 16 / 500).
 - **Focus:** 2 px outline `--l-link`, 2 px offset on every button.
-- **Sizes:** at 1194 x 834 and at 1180 x 820 the page fits with no scroll and no sideways scroll; in portrait (820 x 1180) it never scrolls sideways and is a little taller than the screen, so it scrolls down. A cell is never under 44 high.
+- **Sizes:** at 1194 x 834 and at 1180 x 820 the page fits with no scroll and no sideways scroll; in portrait (820 x 1180) it never scrolls sideways and is a little taller than the screen, so the workspace (`.mix-main`) scrolls down under the fixed bar. A cell is never under 44 high.

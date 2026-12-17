@@ -6,6 +6,10 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Her screens are a fixed size (children):** on the iPad every screen is exactly the size of the screen and stays that way. The page never scrolls or zooms, even after a pinch, a rotation, coming back to the app or typing a spelling word. When a screen has more than fits (Spelling and Reading questions in portrait, Home and the mix screen in portrait on a small iPad, a short window), the top bar and the Check row stay put and only the middle scrolls. The Reading passage still scrolls in its panel. The parent portal is unchanged.
+
 ### Added
 
 - **Reading results (parents):** Today's assignments now says what each one was (Math, Reading with the story's title, or Spelling). Tap a reading result, there or in Results, to see each question with its choices, her choice and the right answer, as they were when she finished. Back to Results returns to the list.

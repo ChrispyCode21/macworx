@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, generateMathAssignment } from '../src/engine'
 import { fastClock, skipReadyDelay } from './readyDelay'
-import { startMath } from './mix'
+import { openMix, pickCell, startMath } from './mix'
 import { giveSpeech } from './speech'
 
 // Her numbers on Home and the streak bonus on the result (SPEC §5.1, §6.8). The Worker is never reachable
@@ -34,23 +34,28 @@ async function noSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
-/** Answers every problem right and opens the result: with "See how I did", or by leaving with `lastButton`. */
-async function finishRight(page: Page, lastButton = 'See how I did') {
-  for (let n = 1; n <= 20; n++) {
-    const problem = page.locator('.stacked')
+/** Types the right answer to the problem on screen. */
+async function answer(page: Page) {
+  const problem = page.locator('.stacked')
+  const [a, b, op] = await Promise.all([
+    problem.getAttribute('data-a'),
+    problem.getAttribute('data-b'),
+    problem.getAttribute('data-operation'),
+  ])
+  const [x, y] = [Number(a), Number(b)]
+  const value = op === 'addition' ? x + y : op === 'subtraction' ? x - y : x * y
+  await skipReadyDelay(page)
+  await expect(page.locator('.pad[data-ready]')).toBeVisible()
+  const digits = op === 'multiplication' ? [...String(value)] : [...String(value)].reverse()
+  for (const digit of digits) await page.getByRole('button', { name: digit, exact: true }).click()
+  await expect(problem).toHaveAttribute('data-shown', String(value))
+}
+
+/** Answers every problem right from problem `from` and opens the result: with "See how I did", or by leaving with `lastButton`. */
+async function finishRight(page: Page, lastButton = 'See how I did', from = 1) {
+  for (let n = from; n <= 20; n++) {
     await expect(page.getByText(`Problem ${n} of 20`)).toBeVisible()
-    const [a, b, op] = await Promise.all([
-      problem.getAttribute('data-a'),
-      problem.getAttribute('data-b'),
-      problem.getAttribute('data-operation'),
-    ])
-    const [x, y] = [Number(a), Number(b)]
-    const value = op === 'addition' ? x + y : op === 'subtraction' ? x - y : x * y
-    await skipReadyDelay(page)
-    await expect(page.locator('.pad[data-ready]')).toBeVisible()
-    const digits = op === 'multiplication' ? [...String(value)] : [...String(value)].reverse()
-    for (const digit of digits) await page.getByRole('button', { name: digit, exact: true }).click()
-    await expect(problem).toHaveAttribute('data-shown', String(value))
+    await answer(page)
     await page.getByRole('button', { name: 'Check' }).click()
     // Next ignores taps for a moment after Check.
     await skipReadyDelay(page)
@@ -246,12 +251,6 @@ test(
     const own = page.viewportSize()!
     const check = (await page.getByRole('button', { name: 'Check' }).boundingBox())!
     expect(check.y + check.height, 'Check is inside the viewport').toBeLessThanOrEqual(own.height)
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
-      ),
-      'the page does not scroll',
-    ).toBeLessThanOrEqual(0)
     // [width, height, whether the keys are the full 72: true, shorter: false, or only within their range: null]
     const sizes: [number, number, boolean | null][] = [
       [744, 1133, null],
@@ -268,7 +267,6 @@ test(
     ]
     const measure = () =>
       page.evaluate(() => ({
-        overflow: document.documentElement.scrollHeight - innerHeight,
         key: document.querySelector('.button-key')?.getBoundingClientRect().height ?? 0,
         inside:
           document.querySelector('.practice-panel-warm')!.getBoundingClientRect().bottom -
@@ -279,8 +277,6 @@ test(
       await page.setViewportSize({ width, height })
       const m = await measure()
       const at = `${width}x${height}`
-      // One pixel of rounding is allowed.
-      expect(m.overflow, `${at} scrolls`).toBeLessThanOrEqual(1)
       expect(m.key, `${at} keys`).toBeGreaterThanOrEqual(48 - 1)
       expect(m.key, `${at} keys`).toBeLessThanOrEqual(72 + 1)
       if (room === true) expect(m.key, `${at} keys have room for 72`).toBeGreaterThanOrEqual(71)
@@ -310,85 +306,200 @@ test(
     ]) {
       await page.setViewportSize({ width, height })
       const m = await measure()
-      expect(m.overflow, `${width}x${height} scrolls after Check`).toBeLessThanOrEqual(1)
       expect(m.inside, `${width}x${height} response leaves its panel`).toBeGreaterThanOrEqual(-1)
     }
   },
 )
 
-// Spelling and Reading on the same tablets (#201): in landscape they take compact sizes on a short viewport and
-// do not scroll, before and after Check. (Portrait stacks the panels and scrolls by design.)
-test(
-  'Spelling and Reading fit landscape tablets from an iPad mini to an iPad Pro, before and after Check',
-  LANDSCAPE,
-  async ({ page }) => {
-    // The safe areas of a landscape iPad (status bar 24, home indicator 20); env() is 0 in the browser.
-    await page.route('**/*.css', async (route) => {
-      const response = await route.fetch()
-      const body = (await response.text())
-        .replaceAll('env(safe-area-inset-top)', '24px')
-        .replaceAll('env(safe-area-inset-bottom)', '20px')
-      await route.fulfill({ response, body })
-    })
-    await openApp(page, false)
-    const sizes = [
-      [1133, 744],
-      [1024, 768],
-      [1080, 810],
-      [1180, 820],
-      [1194, 834],
-      [1366, 1024],
-    ]
-    const fits = async (at: string) => {
-      for (const [width, height] of sizes) {
-        await page.setViewportSize({ width, height })
-        const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
-        // One pixel is allowed: Spelling after Check overflows by 1 at 1133x744.
-        expect(overflow, `${at} at ${width}x${height} scrolls`).toBeLessThanOrEqual(1)
-      }
+// Her app is a fixed size (SPEC §2, "Fixed screen"; #327): on every tablet from an iPad mini to an iPad Pro, in both
+// orientations and with the safe areas of an installed app, no child screen's page scrolls either way, and the only
+// thing that scrolls or clips is a named content panel. Each test walks its screens before and after Check.
+const TABLETS: [number, number][] = [
+  [744, 1133],
+  [768, 1024],
+  [810, 1080],
+  [820, 1180],
+  [834, 1194],
+  [1024, 1366],
+  [1133, 744],
+  [1024, 768],
+  [1080, 810],
+  [1180, 820],
+  [1194, 834],
+  [1366, 1024],
+]
+
+/** The panels that may scroll (SPEC §2): the Reading passage, and the practice screens', Home's and the mix screen's work areas. */
+const PANELS = '.practice-passage, .practice-activity, .home-main'
+
+/** The safe areas of an installed iPad (status bar 24, home indicator 20); env() is 0 in the browser. */
+async function withSafeAreas(page: Page) {
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text())
+      .replaceAll('env(safe-area-inset-top)', '24px')
+      .replaceAll('env(safe-area-inset-bottom)', '20px')
+    await route.fulfill({ response, body })
+  })
+}
+
+/** Everything that breaks the fixed screen right now, as readable lines (none when it holds). */
+function breaks(page: Page) {
+  return page.evaluate((panels) => {
+    const name = (el: Element) =>
+      el.tagName.toLowerCase() +
+      (el.className && typeof el.className === 'string'
+        ? `.${el.className.trim().split(/\s+/).join('.')}`
+        : '')
+    const found: string[] = []
+    const html = document.documentElement
+    if (!html.classList.contains('child-app')) found.push('the app shell is off')
+    window.scrollTo(9999, 9999)
+    if (scrollX !== 0 || scrollY !== 0) found.push(`the page scrolls to ${scrollX},${scrollY}`)
+    window.scrollTo(0, 0)
+    if (html.scrollHeight > html.clientHeight || html.scrollWidth > html.clientWidth)
+      found.push(
+        `the page is ${html.scrollWidth}x${html.scrollHeight} in ${html.clientWidth}x${html.clientHeight}`,
+      )
+    // Anything that clips or scrolls its content (overflow other than visible) must hold all of it, or be a panel.
+    for (const el of document.body.querySelectorAll('*')) {
+      if (el.matches(panels) || el.closest('.visually-hidden')) continue
+      const style = getComputedStyle(el)
+      if (style.overflowX === 'visible' && style.overflowY === 'visible') continue
+      // An ellipsis is a planned cut (her name and grade in the top bar).
+      if (style.textOverflow === 'ellipsis') continue
+      const down = el.scrollHeight - el.clientHeight
+      const across = el.scrollWidth - el.clientWidth
+      if (down > 1 || across > 1) found.push(`${name(el)} is cut off by ${across} across and ${down} down`)
     }
-    const choice = () => page.locator('.word-box').evaluate((el) => el.getBoundingClientRect().height)
+    // Every control outside a panel sits wholly on the screen: Check, Next, Done and the rest are never off it.
+    for (const el of document.querySelectorAll('button, input, a, [role="radio"]')) {
+      if (el.closest(panels)) continue
+      const box = el.getBoundingClientRect()
+      if (box.width === 0 && box.height === 0) continue
+      if (box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1)
+        found.push(`${name(el)} "${el.textContent?.trim()}" is off the screen at ${Math.round(box.bottom)}`)
+    }
+    return found
+  }, PANELS)
+}
 
-    await page.getByRole('button', { name: 'Start Spelling', exact: true }).click()
-    await fits('Spelling')
-    await page.setViewportSize({ width: 1194, height: 834 })
-    expect(await choice(), 'the word box keeps its 78 in the 1194x834 frame').toBeGreaterThanOrEqual(77)
-    await page.setViewportSize({ width: 1133, height: 744 })
-    expect(await choice(), 'the word box gives height back on a short tablet').toBeLessThan(60)
-    await page.getByRole('textbox', { name: 'Type the word' }).fill('frend')
+/** Checks `screen` at every tablet size, then goes back to the size the test began at. */
+async function staysFixed(page: Page, screen: string) {
+  const own = page.viewportSize()!
+  for (const [width, height] of TABLETS) {
+    await page.setViewportSize({ width, height })
+    expect(await breaks(page), `${screen} at ${width}x${height}`).toEqual([])
+  }
+  await page.setViewportSize(own)
+}
+
+test('Home, the mix screen and Pair are a fixed size on every tablet', LANDSCAPE, async ({ page }) => {
+  await withSafeAreas(page)
+  // Pair shows only in the installed app.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+  await openApp(page, false)
+  await expect(page.getByRole('button', { name: 'Pair this device' })).toBeVisible()
+  await staysFixed(page, 'Home')
+  await page.getByRole('button', { name: 'Pair this device' }).click()
+  await expect(page.locator('.pad[data-ready]')).toBeVisible()
+  await staysFixed(page, 'Pair')
+  await page.goto('/')
+  await openMix(page)
+  for (const [operation, level] of [
+    ['Addition', 'Easy'],
+    ['Subtraction', 'Medium'],
+    ['Division', 'Hard'],
+  ])
+    await pickCell(page, operation, level)
+  await staysFixed(page, 'the mix screen')
+})
+
+test(
+  'Math, its result and the result of a finished assignment are a fixed size on every tablet',
+  FULL,
+  async ({ page }) => {
+    await withSafeAreas(page)
+    await openApp(page, false, { 'macworx.seeds': [31] })
+    await startMath(page)
+    await expect(page.locator('.pad[data-ready]')).toBeVisible()
+    await staysFixed(page, 'Math')
+    await answer(page)
     await page.getByRole('button', { name: 'Check' }).click()
-    await fits('Spelling after Check')
-    await page.locator('.button-crumb').click()
-
-    await page.getByRole('button', { name: 'Start Reading', exact: true }).click()
+    await expect(page.locator('.response-lead')).toBeVisible()
+    await staysFixed(page, 'Math after Check')
+    await skipReadyDelay(page)
     await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
     await page.getByRole('button', { name: 'Next' }).click()
-    await expect(page.getByRole('progressbar', { name: 'Step 2 of 2 · Questions' })).toBeVisible()
-    await fits('Reading questions')
-    for (const radiogroup of await page.getByRole('radiogroup').all())
-      await radiogroup.getByRole('radio').first().click()
-    await page.getByRole('button', { name: 'Check answers' }).click()
-    await fits('Reading questions after Check')
+    await finishRight(page, 'See how I did', 2)
+    await expect(page.locator('.result')).toBeVisible()
+    await staysFixed(page, 'the result')
   },
 )
 
 test(
-  'in landscape the Reading passage and questions fit the viewport height, the passage scrolling inside its panel',
+  'Spelling, its word after Check and its done screen are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
-    const view = page.viewportSize()!
+    await withSafeAreas(page)
+    await openApp(page, false)
+    await page.getByRole('button', { name: 'Start Spelling', exact: true }).click()
+    await staysFixed(page, 'Spelling')
+    // The compact sizes (docs/DESIGN-PRACTICE.md §3): the word box keeps 78 in the frame and gives height back below.
+    const box = () => page.locator('.word-box').evaluate((el) => el.getBoundingClientRect().height)
+    await page.setViewportSize({ width: 1194, height: 834 })
+    expect(await box(), 'the word box keeps its 78 in the 1194x834 frame').toBeGreaterThanOrEqual(77)
+    await page.setViewportSize({ width: 1133, height: 744 })
+    expect(await box(), 'the word box gives height back on a short tablet').toBeLessThan(60)
+    for (let n = 1; n <= 8; n++) {
+      await page.getByRole('textbox', { name: 'Type the word' }).fill('frend')
+      await page.getByRole('button', { name: 'Check' }).click()
+      await expect(page.locator('.response-equation')).toBeVisible()
+      if (n === 1) await staysFixed(page, 'Spelling after Check')
+      await skipReadyDelay(page)
+      await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
+      await page.getByRole('button', { name: n === 8 ? 'Finish' : 'Next' }).click()
+    }
+    await expect(page.getByText('You finished all 8 words!').first()).toBeVisible()
+    await staysFixed(page, 'the Spelling done screen')
+  },
+)
+
+test(
+  'Reading, its questions before and after Check and its done screen are a fixed size on every tablet',
+  LANDSCAPE,
+  async ({ page }) => {
+    await withSafeAreas(page)
     await openApp(page, false)
     await page.getByRole('button', { name: 'Start Reading', exact: true }).click()
-    const fits = () =>
-      page.evaluate(() => document.documentElement.scrollHeight <= document.documentElement.clientHeight)
-    expect(await fits()).toBe(true)
-    // Next ignores taps for a moment after the passage opens (SPEC §5.1 step 4).
+    await staysFixed(page, 'the Reading passage')
+    await skipReadyDelay(page)
     await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
     await page.getByRole('button', { name: 'Next' }).click()
     await expect(page.getByRole('progressbar', { name: 'Step 2 of 2 · Questions' })).toBeVisible()
-    const read = (await page.getByRole('button', { name: 'Read again' }).boundingBox())!
-    expect(read.y + read.height).toBeLessThanOrEqual(view.height)
-    expect(await fits()).toBe(true)
+    await staysFixed(page, 'the Reading questions')
+    for (const radiogroup of await page.getByRole('radiogroup').all())
+      await radiogroup.getByRole('radio').first().click()
+    await skipReadyDelay(page)
+    await page.getByRole('button', { name: 'Check answers' }).click()
+    await expect(page.locator('[data-result]').first()).toBeVisible()
+    await staysFixed(page, 'the Reading questions after Check')
+    await skipReadyDelay(page)
+    await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(page.getByText('You finished the passage and its questions!').first()).toBeVisible()
+    await staysFixed(page, 'the Reading done screen')
+  },
+)
+
+test(
+  'the parent portal is an ordinary page: no app shell, so it scrolls and zooms',
+  LANDSCAPE,
+  async ({ page }) => {
+    await page.goto('/parent')
+    await expect(page.locator('.parent')).toBeVisible()
+    await expect(page.locator('html')).not.toHaveClass(/child-app/)
+    await expect(page.locator('html')).toHaveCSS('touch-action', 'manipulation')
   },
 )
 
