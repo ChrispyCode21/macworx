@@ -275,6 +275,44 @@ describe('editing and deleting words (E19, D15)', () => {
     expect(body.attempt).toBe(1)
   })
 
+  /** PATCHes word 1 with `change`, while `other` is saved and she starts just before this one is written. */
+  const patchAfter = async (other: unknown, change: unknown) => {
+    const real = t.env.DB
+    let fired = false
+    t.env.DB = new Proxy(real, {
+      get(target, prop) {
+        if (prop === 'batch')
+          return async (statements: D1PreparedStatement[]) => {
+            if (!fired) {
+              fired = true
+              expect((await patch(1, other)).status).toBe(200)
+              await start()
+            }
+            return target.batch(statements)
+          }
+        const value = Reflect.get(target, prop)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+    expect((await patch(1, change)).status).toBe(200)
+  }
+
+  it.each([{ word: 'wa' }, { sentence: 'Say wa.' }, { alternates: [] }])(
+    'E19: putting back %o after another save changed it voids an attempt started in between',
+    async (change) => {
+      await words(3)
+      await patchAfter({ word: 'wab', sentence: 'New.', alternates: ['wac'] }, change)
+      expect(await count('spelling_attempts')).toBe(0)
+    },
+  )
+
+  it('E19: saving what another save has just written leaves an attempt started in between', async () => {
+    await words(3)
+    const change = { word: 'wab', sentence: 'New.', alternates: ['wac'] }
+    await patchAfter(change, change)
+    expect(await count('spelling_attempts')).toBe(1)
+  })
+
   it('an edit of a word that is in no attempt, or in a checked one, leaves the attempts alone', async () => {
     await words(3)
     const done = await finish(3)
