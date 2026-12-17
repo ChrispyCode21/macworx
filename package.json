@@ -30,7 +30,7 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261201.1",
+    "@cloudflare/workers-types": "^5.20261207.1",
     "@playwright/test": "1.65.2",
     "@types/node": "^26.6.11",
     "@types/nspell": "^2.1.6",
@@ -38,13 +38,13 @@
     "@types/react-dom": "^19.2.7",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "miniflare": "5.20261123.1-beta",
-    "oxlint": "^1.96.0",
-    "prettier": "^3.10.1",
+    "miniflare": "5.20261207.1",
+    "oxlint": "^1.97.0",
+    "prettier": "^3.10.2",
     "typescript": "~7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.172.1"
   }
 }
