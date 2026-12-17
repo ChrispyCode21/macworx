@@ -1560,23 +1560,35 @@ p {
   color: var(--p-accent-ink);
 }
 
-/* src/ui/IconButton: 44 square, with the icon in the middle. */
+/* src/ui/IconButton: the icon is the size of the row's title. The button looks 32 square and takes taps on 44. */
 .button-icon {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-segment);
   background: var(--p-chip);
   color: var(--p-accent-ink);
 }
 
+.button-icon::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+/* Two side by side sit 12 apart (the row's gap of 8, and 4), so their tap areas meet and don't overlap. */
+.button-icon + .button-icon {
+  margin-left: var(--space-4);
+}
+
 .button-icon svg {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
 }
 
 .parent .button:focus-visible,
@@ -1637,11 +1649,6 @@ p {
 
 /* Wide (768px and up): a side bar replaces the header and the tabs. The 1024px two-column grids belong to the screens. */
 @media (min-width: 768px) {
-  .button-icon svg {
-    width: 19px;
-    height: 19px;
-  }
-
   .parent {
     flex-direction: row;
     max-width: 1440px;

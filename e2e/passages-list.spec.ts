@@ -94,17 +94,33 @@ test('lists the saved passages with their minutes, questions and times read', as
   await expect(page.getByText('5 min · 10 questions · read 0 times')).toBeVisible()
 })
 
-test('the pencil and [x] icons sit in the middle of 44px buttons', async ({ page }) => {
+test('the pencil and [x] are small buttons with the icon in the middle, and take taps on 44px', async ({
+  page,
+}) => {
   await api(page, rows(), () => ok)
   await page.goto('/parent/content')
   for (const name of ['Edit Night Sky', 'Delete Night Sky']) {
     const button = page.getByRole('button', { name })
     const outer = (await button.boundingBox())!
     const icon = (await button.locator('svg').boundingBox())!
-    expect(outer.width).toBeCloseTo(44, 0)
-    expect(outer.height).toBeCloseTo(44, 0)
+    expect(outer.width).toBeCloseTo(32, 0)
+    expect(outer.height).toBeCloseTo(32, 0)
     expect(icon.x + icon.width / 2).toBeCloseTo(outer.x + outer.width / 2, 0)
     expect(icon.y + icon.height / 2).toBeCloseTo(outer.y + outer.height / 2, 0)
+    // 5px outside each edge is still this button, not its neighbor or the row.
+    const hits = await button.evaluate((el) => {
+      el.scrollIntoView({ block: 'center' })
+      const r = el.getBoundingClientRect()
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+      const points = [
+        [r.left - 5, y],
+        [r.right + 5, y],
+        [x, r.top - 5],
+        [x, r.bottom + 5],
+      ]
+      return points.map(([px, py]) => document.elementFromPoint(px, py) === el)
+    })
+    expect(hits).toEqual([true, true, true, true])
   }
 })
 
