@@ -1,7 +1,7 @@
 // Migration 0006: the reading passage tables (SPEC §6.10). The rows here are tiny stand-ins, not content.
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrate } from './test/db'
+import { migrationStatements } from './test/db'
 
 let mf: Miniflare
 let db: D1Database
@@ -14,7 +14,7 @@ beforeEach(async () => {
     }),
   )
   db = (await mf.getD1Database('DB')) as unknown as D1Database
-  await migrate(db, '0006_reading_passages.sql')
+  for (const sql of migrationStatements('0006_reading_passages.sql')) await db.prepare(sql).run()
   await run("INSERT INTO passages (id, title, minutes, body) VALUES (1, 'A', 1, 'Text.')")
   await run("INSERT INTO questions (id, passage_id, position, text) VALUES (1, 1, 1, 'Q?')")
 })

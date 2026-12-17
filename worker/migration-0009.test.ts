@@ -1,11 +1,14 @@
 // The upgrade from a 0008 database to 0009: `results` gains a nullable `mix` (SPEC §6.8). Rows are tiny stand-ins.
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrate } from './test/db'
+import { migrationStatements } from './test/db'
 
 let mf: Miniflare
 let db: D1Database
-const upgrade = () => migrate(db, '0009_results_mix.sql', '0008_question_explanations.sql')
+const upTo8 = () => migrationStatements('0008_question_explanations.sql').length
+const upgrade = async () => {
+  for (const sql of migrationStatements('0009_results_mix.sql').slice(upTo8())) await db.prepare(sql).run()
+}
 beforeEach(async () => {
   mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -15,7 +18,7 @@ beforeEach(async () => {
     }),
   )
   db = (await mf.getD1Database('DB')) as unknown as D1Database
-  await migrate(db, '0008_question_explanations.sql')
+  for (const sql of migrationStatements('0008_question_explanations.sql')) await db.prepare(sql).run()
   await run("INSERT INTO devices (id, key_hash, label, created_at) VALUES (1, 'h1', 'A', 'x')")
   await run("INSERT INTO seeds (seed, device_id, issued_day, used) VALUES (101, 1, 'x', 1), (200, 1, 'x', 0)")
 })
