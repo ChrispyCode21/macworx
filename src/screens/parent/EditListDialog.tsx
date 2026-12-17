@@ -118,7 +118,7 @@ export function EditListDialog({
       onEscape={() => escape.current()}
       returnFocusTo={returnFocusTo}
     >
-      <AudioLine state={audio.state} />
+      <AudioLine state={audio.state} late />
       <EditList escape={escape} afterEdit={audio.afterEdit} />
     </Dialog>
   )

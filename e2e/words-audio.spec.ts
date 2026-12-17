@@ -108,6 +108,20 @@ test('after a save the clips are made one at a time, with progress, and the run 
   expect(clips).toEqual([1, 2])
 })
 
+test('Edit list opened during a run shows the line in the dialog', async ({ page }) => {
+  const held = gated()
+  await api(page, [word(1, 'one')], held.clip)
+  await page.goto('/parent/content')
+  await makeMissing(page).click()
+  await expect(page.getByText('Making audio: 1 of 1…')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edit list' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Edit list' })
+  await expect(dialog.getByRole('status')).toHaveText('Making audio: 1 of 1…')
+  held.release()
+  await expect(dialog.getByRole('status')).toHaveText('Audio made for 1 word.')
+})
+
 test('when audio is unavailable the save stands, and the line says so', async ({ page }) => {
   const clips = await api(page, [word(1, 'one'), word(2, 'two')], (route) =>
     route.fulfill({ status: 503, json: { error: 'no_audio' } }),
