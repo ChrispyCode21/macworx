@@ -1,16 +1,11 @@
 // The upgrade from a 0012 database to 0013: `results` is rebuilt so it can hold spelling results (SPEC §6.8).
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrationStatements } from './test/db'
+import { migrate } from './test/db'
 
 let mf: Miniflare
 let db: D1Database
-const upTo12 = () => migrationStatements('0012_words.sql').length
-const upgrade = async () => {
-  // Only 0013 itself: a later migration may add columns to the tables this one rebuilds.
-  const upTo13 = migrationStatements('0013_spelling_results.sql').length
-  for (const sql of migrationStatements().slice(upTo12(), upTo13)) await db.prepare(sql).run()
-}
+const upgrade = () => migrate(db, '0013_spelling_results.sql', '0012_words.sql')
 const run = (sql: string) => db.prepare(sql).run()
 const rows = async (sql: string) => (await db.prepare(sql).all()).results as Record<string, any>[]
 
@@ -35,7 +30,7 @@ beforeEach(async () => {
     }),
   )
   db = (await mf.getD1Database('DB')) as unknown as D1Database
-  for (const sql of migrationStatements('0012_words.sql')) await db.prepare(sql).run()
+  await migrate(db, '0012_words.sql')
   await run("INSERT INTO devices (id, key_hash, label, created_at) VALUES (1, 'h1', 'A', 'x')")
   await run("INSERT INTO passages (id, title, minutes, body) VALUES (1, 'S', 1, 'One.')")
   await run("INSERT INTO seeds (seed, device_id, issued_day) VALUES (11, 1, 'd'), (12, 1, 'd')")

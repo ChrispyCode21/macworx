@@ -2,7 +2,7 @@
 // and code written before 0004 keeps working.
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrationStatements } from './test/db'
+import { migrate } from './test/db'
 
 let mf: Miniflare
 let db: D1Database
@@ -15,7 +15,7 @@ beforeEach(async () => {
     }),
   )
   db = (await mf.getD1Database('DB')) as unknown as D1Database
-  for (const sql of migrationStatements('0003_pairing.sql')) await db.prepare(sql).run()
+  await migrate(db, '0003_pairing.sql')
   const run = (sql: string) => db.prepare(sql).run()
   await run(
     "UPDATE child SET balance = 40, streak = 3, last_day = '2026-10-16', completed = 5, revision = 'r1' WHERE id = 1",
@@ -37,8 +37,7 @@ beforeEach(async () => {
   await run(
     "INSERT INTO pairing_codes (code_hash, name, created_at, expires_at) VALUES ('h', 'iPad', '2026-10-16T10:00:00Z', '2026-10-16T10:10:00Z')",
   )
-  for (const sql of migrationStatements().slice(migrationStatements('0003_pairing.sql').length))
-    await db.prepare(sql).run()
+  await migrate(db, '0004_children.sql', '0003_pairing.sql')
 })
 afterEach(async () => {
   await mf.dispose()

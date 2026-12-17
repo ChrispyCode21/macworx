@@ -12,10 +12,13 @@ export const OTHER_KEY = 'other-device-key-0123456789abcdef'
 /** A device of the second child. */
 export const CHILD2_KEY = 'child2-device-key-0123456789abcdef'
 
-/** Every SQL statement in migrations/, in order, up to and including the file `upTo` (default: all). */
-export function migrationStatements(upTo?: string): string[] {
+/**
+ * Every SQL statement in migrations/, in order, up to and including the file `upTo` (default: all),
+ * leaving out the file `after` and those before it (default: none).
+ */
+export function migrationStatements(upTo?: string, after = ''): string[] {
   return readdirSync('migrations')
-    .filter((f) => f.endsWith('.sql') && (upTo === undefined || f <= upTo))
+    .filter((f) => f.endsWith('.sql') && f > after && (upTo === undefined || f <= upTo))
     .sort()
     .flatMap((f) =>
       readFileSync(join('migrations', f), 'utf8')
@@ -24,6 +27,14 @@ export function migrationStatements(upTo?: string): string[] {
         .map((s) => s.trim())
         .filter(Boolean),
     )
+}
+
+/**
+ * Runs those statements one at a time. A migration's own test stops at that migration, so a later one
+ * can't change what it sees.
+ */
+export async function migrate(db: D1Database, upTo?: string, after?: string) {
+  for (const sql of migrationStatements(upTo, after)) await db.prepare(sql).run()
 }
 
 /** Stands in for Cloudflare's rate limiter: 10 tries per key, as configured in wrangler.jsonc. */
@@ -48,7 +59,7 @@ export async function createTestDb({ access = true }: { access?: boolean } = {})
     }),
   )
   const db = (await mf.getD1Database('DB')) as unknown as D1Database
-  for (const sql of migrationStatements()) await db.prepare(sql).run()
+  await migrate(db)
   // Child 1 is the seeded child (two devices); child 2 is a second child with one device.
   await db
     .prepare(

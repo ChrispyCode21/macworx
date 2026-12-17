@@ -1,14 +1,11 @@
 // The upgrade from a 0010 database to 0011: `passages` gains a nullable `source` (SPEC §6.10).
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrationStatements } from './test/db'
+import { migrate } from './test/db'
 
 let mf: Miniflare
 let db: D1Database
-const upTo10 = () => migrationStatements('0010_reading_attempt_questions.sql').length
-const upgrade = async () => {
-  for (const sql of migrationStatements().slice(upTo10())) await db.prepare(sql).run()
-}
+const upgrade = () => migrate(db, '0011_passage_source.sql', '0010_reading_attempt_questions.sql')
 const run = (sql: string) => db.prepare(sql).run()
 const rows = async (sql: string) => (await db.prepare(sql).all()).results as Record<string, any>[]
 /** The INSERT of the hand-run script and the old Worker: named columns, nothing about source. */
@@ -23,7 +20,7 @@ beforeEach(async () => {
     }),
   )
   db = (await mf.getD1Database('DB')) as unknown as D1Database
-  for (const sql of migrationStatements('0010_reading_attempt_questions.sql')) await db.prepare(sql).run()
+  await migrate(db, '0010_reading_attempt_questions.sql')
 })
 afterEach(async () => {
   await mf.dispose()
