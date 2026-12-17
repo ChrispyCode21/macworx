@@ -9,6 +9,7 @@ import type { ComponentProps } from 'react'
  * - bare: no look of its own, for a control the caller styles (the portal's child switcher and its rows)
  * - danger: the parent portal's destructive action
  * - soft: the parent portal's quiet filled action (View details)
+ * - icon: only an icon; use <IconButton>, which asks for its label
  * The practice screens' variants (docs/DESIGN-PRACTICE.md §7.4):
  * - action: Check, Next and the other main actions
  * - action-secondary: the quieter action beside it
@@ -27,6 +28,7 @@ export type ButtonVariant =
   | 'bare'
   | 'danger'
   | 'soft'
+  | 'icon'
   | 'action'
   | 'action-secondary'
   | 'crumb'

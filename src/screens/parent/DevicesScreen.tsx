@@ -11,6 +11,7 @@ import {
 } from '../../parent/icons'
 import { deviceBrowserLine, deviceStatus } from '../../parent/placeholders'
 import { Button } from '../../ui/Button'
+import { IconButton } from '../../ui/IconButton'
 import { Safeguard } from '../../ui/Safeguard'
 import { formatClock, formatCode, formatDay, isSameLocalDay } from '../../ui/format'
 import { TextField } from '../../ui/TextField'
@@ -92,9 +93,9 @@ export function DevicesScreen({
                     {deviceBrowserLine(d)} <SampleLabel />
                   </p>
                 </div>
-                <Button variant="bare" disabled aria-label={COPY.parentRenameDevice(d.label)}>
-                  <PencilIcon size={17} />
-                </Button>
+                <IconButton disabled aria-label={COPY.parentRenameDevice(d.label)}>
+                  <PencilIcon />
+                </IconButton>
               </div>
               <div className="device-connection">
                 <span>

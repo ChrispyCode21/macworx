@@ -69,7 +69,7 @@ These come from the repo's checks (`scripts/check-conventions.mjs`, CLAUDE.md). 
 | Shadows | none anywhere. Do not add shadows |
 | Stroke | icons 1.7 (in each icon's own viewBox units) |
 | Tokens | The two scales above are CSS custom properties in `:root` (`src/index.css`), in px, named for the scale: radius `--radius-segment` (9), `--radius-button` (10), `--radius-completion` (11), `--radius-control` (12), `--radius-reward` (14), `--radius-card` (16), `--radius-panel` (20), `--radius-pill` (100); spacing `--space-2` … `--space-32`, plus `--space-40` and `--space-48`, which the practice layout uses (DESIGN-PRACTICE.md §3). Use a token, not a literal value; `src/cssTokens.test.ts` fails on a literal radius from the scale and on a literal padding, margin or gap from the scale anywhere in the stylesheet (inside `calc()` and `env()` safe-area expressions values stay literal; beside them, and inside `max()`, they use tokens). |
-| Tap targets | buttons 48 high; icon buttons 44x44 (wide) / glyph only with 44 min hit area (phone); nav items 52 high |
+| Tap targets | buttons 48 high; icon buttons 44x44; nav items 52 high |
 
 ## 4. Type scale
 
@@ -269,6 +269,9 @@ Radius 100, padding 4 9 (wide 5 10), 11 px / 600. The classes are `.parent-chip`
 ### Sample label
 The visible "Sample" mark beside a value the app has no source for yet (SPEC §5.3, "Sample data"): 11 px / 600 italic, `--p-muted`, and `--p-hero-muted` on the Streak hero. Built as `src/ui/SampleLabel.tsx` (the class is `.parent-sample`); `check-conventions` fails on a hand-written one.
 
+### Icon button
+A button that is only an icon (a row's pencil or [x]): 44x44, radius 12, fill `--p-chip`, icon 17 [19] in the middle, `--p-accent-ink`, and an `aria-label`. Built as `src/ui/IconButton.tsx`; `check-conventions` fails on a bare `<Button>` around only an icon.
+
 ### Buttons (parent size)
 Height 48, radius 12, flex row centered, gap 8, 14 px / 600, no border, icon 18. Full width unless stated.
 
@@ -434,7 +437,7 @@ Copy: title "{name}'s devices, connected." Subline "Manage where {name} can open
 
 1. **Count row**: flex row, align center, gap 10 [12]: chip `soft` "{n} connected" + muted 12 px "Progress syncs across devices." (flex 1).
 2. **Device cards** (one panel each, stacked, gap 12 phone / 16 wide), padding 18 [22], gap 14 [16]:
-   - Identity row (gap 12, align center): symbol tile 44x48 [48x52], radius 12, fill `--p-chip`, icon tablet 25 [27] (`--p-accent-ink`; laptop for non-tablet devices, placeholder); detail column (flex 1, gap 3 [4]): device-name `{label}` (15 [16]) + row-meta "Added {date}" (Figma also shows "iPad · Safari" / "ChromeOS · Chrome": **placeholder** browser/OS line, section 15); rename pencil icon button (icon 17 [19], box 44x44 [wide], `--p-accent-ink`).
+   - Identity row (gap 12, align center): symbol tile 44x48 [48x52], radius 12, fill `--p-chip`, icon tablet 25 [27] (`--p-accent-ink`; laptop for non-tablet devices, placeholder); detail column (flex 1, gap 3 [4]): device-name `{label}` (15 [16]) + row-meta "Added {date}" (Figma also shows "iPad · Safari" / "ChromeOS · Chrome": **placeholder** browser/OS line, section 15); rename pencil icon button (§7).
    - Connection row (space-between, align center): chip (`soft` "Online" / `warn` "Offline", placeholder) + row-meta right "Synced today, {time}" or "Last seen {when}" (11).
    - Divider.
    - Actions row (gap 8 [10]): soft button "View details" (flex 1, h 48) + danger icon button 48x48 (unlink icon 18 [20], `aria-label` "Unpair {label}").
@@ -461,7 +464,7 @@ Copy: title "Motivation, made personal." Subline "Thoughtful rewards for {name}'
 1. **Summary card**: fill `--p-chip`, radius 12, padding 15 [18], row gap 10 [12], align center: coins icon 20 [24] `--p-accent-ink`; column (gap 3 [4]): "{name} has {balance} Macaronis" (14 / 600, `--p-text`) + "{k} rewards within reach." (11 [12], `--p-accent-ink`; count only, no "of").
 2. **Rewards list**
    - Section heading "{name}'s rewards shop" + action "{n} active" (12 / 600 `--p-accent-ink`).
-   - Panel padding 18 [22], gap 14 [18]. Reward rows separated by dividers. Row: flex, align center, gap 12: reward tile 46x50 [48x52], radius 14, fill `--p-warm`, icon 24 [26]; detail (flex 1, gap 3 [4]): row-title `{name}`, row-meta description (omit if config has none), price line (11 / 600): "{price} Macaronis · Within reach" (`--p-accent-ink`) or "{price} Macaronis · {diff} more to go" (`--p-muted`); edit pencil icon button 40x44 [44x44], icon 17 [19], disabled.
+   - Panel padding 18 [22], gap 14 [18]. Reward rows separated by dividers. Row: flex, align center, gap 12: reward tile 46x50 [48x52], radius 14, fill `--p-warm`, icon 24 [26]; detail (flex 1, gap 3 [4]): row-title `{name}`, row-meta description (omit if config has none), price line (11 / 600): "{price} Macaronis · Within reach" (`--p-accent-ink`) or "{price} Macaronis · {diff} more to go" (`--p-muted`); edit pencil icon button (§7), disabled.
    - Last item in the panel: soft button with plus icon: "Add a reward" (disabled).
    - Icons: the existing `RewardIcon` (ice cream, store, tent, puppy), not the Figma placeholder art.
 3. **Reward editor** [wide: right column], all controls disabled, shows the first reward

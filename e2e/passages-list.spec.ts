@@ -94,6 +94,20 @@ test('lists the saved passages with their minutes, questions and times read', as
   await expect(page.getByText('5 min · 10 questions · read 0 times')).toBeVisible()
 })
 
+test('the pencil and [x] icons sit in the middle of 44px buttons', async ({ page }) => {
+  await api(page, rows(), () => ok)
+  await page.goto('/parent/content')
+  for (const name of ['Edit Night Sky', 'Delete Night Sky']) {
+    const button = page.getByRole('button', { name })
+    const outer = (await button.boundingBox())!
+    const icon = (await button.locator('svg').boundingBox())!
+    expect(outer.width).toBeCloseTo(44, 0)
+    expect(outer.height).toBeCloseTo(44, 0)
+    expect(icon.x + icon.width / 2).toBeCloseTo(outer.x + outer.width / 2, 0)
+    expect(icon.y + icon.height / 2).toBeCloseTo(outer.y + outer.height / 2, 0)
+  }
+})
+
 test('Edit puts the passage JSON in the box, and Save changes replaces it', async ({ page }) => {
   const { puts } = await api(page, rows(), () => ({ status: 200, json: { ok: true } }))
   await page.goto('/parent/content')

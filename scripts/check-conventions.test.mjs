@@ -62,6 +62,39 @@ describe('check-conventions: Safeguard, SampleLabel and LiveRegion', { timeout: 
   })
 })
 
+describe('check-conventions: IconButton', { timeout: SLOW }, () => {
+  const iconProbe = 'src/screens/parent/zz-icon-button-probe.tsx'
+  beforeAll(() => {
+    writeFileSync(
+      iconProbe,
+      [
+        'export const a = (',
+        '  <Button',
+        '    variant="bare"',
+        '    onClick={() => go()}',
+        '  >',
+        '    <PencilIcon size={17} />',
+        '  </Button>',
+        ')',
+        'export const b = <Button variant="bare"><PlusIcon /> {label}</Button>',
+        'export const c = <Button variant="danger"><UnlinkIcon /></Button>',
+        'export const d = <IconButton aria-label={label}><XIcon /></IconButton>',
+        'export const e = <Button variant="bare"><Who /><ChevronsUpDownIcon /></Button>',
+        '',
+      ].join('\n'),
+    )
+  })
+  afterAll(() => rmSync(iconProbe, { force: true }))
+
+  it('rejects a bare <Button> around only an icon, and not one with more in it', () => {
+    const r = spawnSync('node scripts/check-conventions.mjs', { shell: true, encoding: 'utf8' })
+    const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
+    expect(r.status, out).not.toBe(0)
+    expect(out).toContain('zz-icon-button-probe.tsx:2  Use <IconButton> from src/ui/IconButton')
+    expect(out.match(/Use <IconButton>/g)).toHaveLength(1)
+  })
+})
+
 describe('check-conventions: invisible and bidi characters', { timeout: SLOW }, () => {
   const srcProbe = 'src/zz-hidden-probe.ts'
   // In worker/test/, since worker/imports.test.ts reads every file directly in worker/.

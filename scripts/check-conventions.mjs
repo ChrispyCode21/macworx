@@ -4,7 +4,7 @@
 // - grade labels appear only in the config module (src/engine/config.ts).
 // - never-negative wording: no failure words in the app's strings or JSX text (src/).
 // - no skipped, todo or focused tests, so a test named with a SPEC §7 ID always runs.
-// - shared UI: <Button> from src/ui/ instead of a raw <button>, and number formatting only in
+// - shared UI: <Button> from src/ui/ instead of a raw <button> (<IconButton> when it is only an icon), and number formatting only in
 //   src/ui/format.ts; on-screen text only in src/copy.ts; colors only as tokens in src/index.css; in
 //   src/screens/parent/, status and alert lines only inside <LiveRegion> from src/ui/.
 // - no literal invisible (default-ignorable) or bidi characters in src/, worker/, e2e/, scripts/ or
@@ -147,6 +147,18 @@ const cssRules = [
 
 for (const f of source.filter((f) => !inUi(f))) check(f, reuseRules)
 for (const f of source.filter(inParent)) check(f, liveRules)
+// A bare <Button> around nothing but an icon. Prettier puts it on several lines, so this reads the whole file.
+const ICON_BUTTON = /<Button\b(?=[^<]*\bvariant="bare")[^<]*>\s*<\w+Icon\b[^<>]*\/>\s*<\/Button>/g
+for (const f of source.filter((f) => !inUi(f) && f.endsWith('.tsx'))) {
+  const text = read(f)
+  for (const m of text.matchAll(ICON_BUTTON)) {
+    if (m[0].includes('conventions-ignore')) continue
+    const line = text.slice(0, m.index).split('\n').length
+    problems.push(
+      `${shown(f)}:${line}  Use <IconButton> from src/ui/IconButton, not a bare <Button> around an icon.`,
+    )
+  }
+}
 for (const f of source.filter((f) => f.endsWith('.tsx'))) check(f, copyRules)
 for (const f of files('src', /\.css$/)) check(f, cssRules)
 for (const f of source.filter((f) => inEngine(f) && f.endsWith('.tsx')))
