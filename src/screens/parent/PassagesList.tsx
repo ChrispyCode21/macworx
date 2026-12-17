@@ -4,6 +4,7 @@ import { listPassages, removePassage } from '../../parent/api'
 import type { PassageItem } from '../../parent/api'
 import { PencilIcon, XIcon } from '../../parent/icons'
 import { Button } from '../../ui/Button'
+import { IconButton } from '../../ui/IconButton'
 import { Pending } from './Pending'
 import { failure } from './usePassageForm'
 import type { PassageForm } from './usePassageForm'
@@ -108,8 +109,7 @@ export function PassagesList({ form }: { form: ListForm }) {
               </div>
             ) : (
               <div className="edit-list-actions">
-                <Button
-                  variant="bare"
+                <IconButton
                   aria-label={COPY.passagesEditLabel(item.title)}
                   disabled={!canEdit || editing !== null}
                   onClick={() => {
@@ -117,16 +117,15 @@ export function PassagesList({ form }: { form: ListForm }) {
                     void edit(item.id)
                   }}
                 >
-                  <PencilIcon size={17} />
-                </Button>
-                <Button
-                  variant="bare"
+                  <PencilIcon />
+                </IconButton>
+                <IconButton
                   data-passage-x={item.id}
                   aria-label={COPY.passagesDeleteLabel(item.title)}
                   onClick={() => setDeleting(item.id)}
                 >
-                  <XIcon size={17} />
-                </Button>
+                  <XIcon />
+                </IconButton>
               </div>
             )}
           </li>

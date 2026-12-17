@@ -8,6 +8,7 @@ import { PencilIcon, XIcon } from '../../parent/icons'
 import { alternatesText, filterWords, parseAlternates, sortWords } from '../../parent/wordList'
 import type { WordItem } from '../../parent/wordList'
 import { Button } from '../../ui/Button'
+import { IconButton } from '../../ui/IconButton'
 import { Dialog } from '../../ui/Dialog'
 import { LiveRegion } from '../../ui/LiveRegion'
 import { Safeguard } from '../../ui/Safeguard'
@@ -267,8 +268,7 @@ function EditList({
                 </div>
               ) : (
                 <div className="edit-list-actions">
-                  <Button
-                    variant="bare"
+                  <IconButton
                     data-pencil={word.id}
                     aria-label={COPY.wordsEditLabel(word.word)}
                     onClick={() => {
@@ -276,18 +276,17 @@ function EditList({
                       setEditing(word.id)
                     }}
                   >
-                    <PencilIcon size={17} />
-                  </Button>
-                  <Button
-                    variant="bare"
+                    <PencilIcon />
+                  </IconButton>
+                  <IconButton
                     aria-label={COPY.wordsDeleteLabel(word.word)}
                     onClick={() => {
                       setEditing(null)
                       setDeleting(word.id)
                     }}
                   >
-                    <XIcon size={17} />
-                  </Button>
+                    <XIcon />
+                  </IconButton>
                 </div>
               )}
             </li>
