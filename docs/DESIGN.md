@@ -69,7 +69,7 @@ These come from the repo's checks (`scripts/check-conventions.mjs`, CLAUDE.md). 
 | Shadows | none anywhere. Do not add shadows |
 | Stroke | icons 1.7 (in each icon's own viewBox units) |
 | Tokens | The two scales above are CSS custom properties in `:root` (`src/index.css`), in px, named for the scale: radius `--radius-segment` (9), `--radius-button` (10), `--radius-completion` (11), `--radius-control` (12), `--radius-reward` (14), `--radius-card` (16), `--radius-panel` (20), `--radius-pill` (100); spacing `--space-2` … `--space-32`, plus `--space-40` and `--space-48`, which the practice layout uses (DESIGN-PRACTICE.md §3). Use a token, not a literal value; `src/cssTokens.test.ts` fails on a literal radius from the scale and on a literal padding, margin or gap from the scale anywhere in the stylesheet (inside `calc()` and `env()` safe-area expressions values stay literal; beside them, and inside `max()`, they use tokens). |
-| Tap targets | buttons 48 high; icon buttons 44x44; nav items 52 high |
+| Tap targets | buttons 48 high; icon buttons 32x32 with a 44x44 tap area; nav items 52 high |
 
 ## 4. Type scale
 
@@ -270,7 +270,7 @@ Radius 100, padding 4 9 (wide 5 10), 11 px / 600. The classes are `.parent-chip`
 The visible "Sample" mark beside a value the app has no source for yet (SPEC §5.3, "Sample data"): 11 px / 600 italic, `--p-muted`, and `--p-hero-muted` on the Streak hero. Built as `src/ui/SampleLabel.tsx` (the class is `.parent-sample`); `check-conventions` fails on a hand-written one.
 
 ### Icon button
-A button that is only an icon (a row's pencil or [x]): 44x44, radius 12, fill `--p-chip`, icon 17 [19] in the middle, `--p-accent-ink`, and an `aria-label`. Built as `src/ui/IconButton.tsx`; `check-conventions` fails on a bare `<Button>` around only an icon.
+A button that is only an icon (a row's pencil or [x]): 32x32 with a 44x44 tap area, radius 9, fill `--p-chip`, icon 14 (the size of a row title) in the middle, `--p-accent-ink`, and an `aria-label`. Built as `src/ui/IconButton.tsx`; `check-conventions` fails on a bare `<Button>` around only an icon.
 
 ### Buttons (parent size)
 Height 48, radius 12, flex row centered, gap 8, 14 px / 600, no border, icon 18. Full width unless stated.
