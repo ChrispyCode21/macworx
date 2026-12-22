@@ -20,6 +20,7 @@ const form = (over: Partial<WordsForm> = {}): WordsForm => ({
 })
 const audio = (state: WordAudio['state'] = { status: 'idle' }): WordAudio => ({
   state,
+  marks: new Map(),
   afterSave: () => {},
   afterEdit: () => {},
   makeMissing: () => {},

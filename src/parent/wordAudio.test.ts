@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { COPY } from '../copy'
 import type { ParentResult } from './api'
 import { AUDIO_MISSES_IN_A_ROW, createClipRun, idsToClip } from './wordAudio'
-import type { ClipRunState } from './wordAudio'
+import type { ClipMark, ClipRunState } from './wordAudio'
 import type { WordItem } from './wordList'
 
 const word = (id: number, w: string, audio: string | null = null): WordItem => ({
@@ -31,14 +31,17 @@ function harness() {
   const reads: ((answer: ListAnswer) => void)[] = []
   const calls: { id: number; answer: (answer: Answer) => void }[] = []
   const states: ClipRunState[] = []
+  const marks = new Map<number, ClipMark | null>()
   const run = createClipRun({
     list: () => new Promise<ListAnswer>((resolve) => reads.push(resolve)),
     make: (id) => new Promise<Answer>((answer) => calls.push({ id, answer })),
     onChange: (state) => states.push(state),
+    onMark: (id, mark) => marks.set(id, mark),
   })
   return {
     run,
     calls,
+    mark: (id: number) => marks.get(id),
     asked: () => calls.map((c) => c.id),
     state: () => states.at(-1),
     lines: () => {
@@ -389,5 +392,62 @@ describe('createClipRun', () => {
     expect(h.lines()).toEqual([COPY.parentOffline, COPY.audioStillNeed(1)])
     await h.answer(ok)
     expect(h.asked()).toEqual([1, 2])
+  })
+
+  describe('the mark of each word', () => {
+    const edit = (h: ReturnType<typeof harness>, id: number) =>
+      h.run.afterEdit(resaid(word(id, `w${id}`)), word(id, `w${id}`))
+
+    it('goes from making to made, and stays made when a later edit starts another run', async () => {
+      const h = harness()
+      edit(h, 1)
+      expect(h.mark(1)).toBe('making')
+      await h.answer(ok)
+      expect(h.mark(1)).toBe('made')
+      edit(h, 2)
+      expect([h.mark(1), h.mark(2)]).toEqual(['made', 'making'])
+    })
+
+    it('is missing for a word that got no clip and for every word left when a run ends early', async () => {
+      const h = harness()
+      for (const id of [1, 2, 3]) edit(h, id)
+      await h.answer(no('speech_failed'))
+      expect([1, 2, 3].map(h.mark)).toEqual(['missing', 'making', 'making'])
+      await h.answer(no('no_audio'))
+      expect([1, 2, 3].map(h.mark)).toEqual(['missing', 'missing', 'missing'])
+    })
+
+    it('stays making until the second answer when an edit changed the word during its call', async () => {
+      const h = harness()
+      edit(h, 1)
+      edit(h, 1)
+      await h.answer(ok)
+      expect(h.mark(1)).toBe('making')
+      await h.answer(ok)
+      expect(h.mark(1)).toBe('made')
+    })
+
+    it('is made when the call of a run that ended early makes the clip', async () => {
+      const next: ((h: ReturnType<typeof harness>) => void)[] = [
+        () => {},
+        (h) => h.run.afterEdit(word(2, 'w2'), word(2, 'w2')),
+      ]
+      for (const then of next) {
+        const h = await endedDuringACall()
+        expect(h.mark(2)).toBe('missing')
+        then(h)
+        await h.answer(ok)
+        expect(h.mark(2)).toBe('made')
+      }
+    })
+
+    it('is gone for a word that is gone, and made for an edit that kept the clip', async () => {
+      const h = harness()
+      edit(h, 1)
+      await h.answer(no('unknown_word'))
+      expect(h.mark(1)).toBeNull()
+      h.run.afterEdit(word(2, 'w2', 'words/a.mp3'), word(2, 'w2'))
+      expect(h.mark(2)).toBe('made')
+    })
   })
 })

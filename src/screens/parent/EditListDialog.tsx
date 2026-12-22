@@ -120,7 +120,7 @@ export function EditListDialog({
       returnFocusTo={returnFocusTo}
     >
       <AudioLine state={audio.state} late />
-      <EditList escape={escape} afterEdit={audio.afterEdit} />
+      <EditList escape={escape} afterEdit={audio.afterEdit} marks={audio.marks} />
     </Dialog>
   )
 }
@@ -128,9 +128,11 @@ export function EditListDialog({
 function EditList({
   escape,
   afterEdit,
+  marks,
 }: {
   escape: RefObject<() => boolean>
   afterEdit: WordAudio['afterEdit']
+  marks: WordAudio['marks']
 }) {
   const [words, setWords] = useState<WordItem[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -139,6 +141,8 @@ function EditList({
   const [deleting, setDeleting] = useState<number | null>(null)
   const [removing, setRemoving] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  // Words an edit left with no clip since the dialog opened: only their rows show their own audio (SPEC §5.3).
+  const [reclipped, setReclipped] = useState<ReadonlySet<number>>(new Set())
   const rows = useRef<HTMLUListElement>(null)
   const search = useRef<HTMLDivElement>(null)
 
@@ -222,8 +226,9 @@ function EditList({
       {words.length === 0 && <p className="parent-note">{COPY.wordsNone}</p>}
       {words.length > 0 && shown.length === 0 && <p className="parent-note">{COPY.wordsNoMatch}</p>}
       <ul className="edit-list-rows" ref={rows}>
-        {shown.map((word) =>
-          editing === word.id ? (
+        {shown.map((word) => {
+          const mark = reclipped.has(word.id) ? marks.get(word.id) : undefined
+          return editing === word.id ? (
             <EditRow
               key={word.id}
               word={word}
@@ -233,6 +238,7 @@ function EditList({
                 refocus(word.id)
               }}
               onSaved={(changed) => {
+                if (changed.audio === null) setReclipped((ids) => new Set(ids).add(changed.id))
                 // Only this word's form closes: another may have been opened meanwhile.
                 setEditing((current) => (current === changed.id ? null : current))
                 setWords((all) => sortWords((all ?? []).map((w) => (w.id === changed.id ? changed : w))))
@@ -247,6 +253,8 @@ function EditList({
                   <p className="parent-note">{COPY.wordsAlsoRight(alternatesText(word.alternates))}</p>
                 )}
                 {word.sentence && <p className="parent-note">{word.sentence}</p>}
+                {/* Not a live region: the dialog's audio line already says it to a screen reader. */}
+                {mark && <p className="parent-note">{COPY.audioRow[mark]}</p>}
               </div>
               {deleting === word.id ? (
                 <div className="edit-list-actions" role="group" aria-label={COPY.wordsDeleteAsk(word.word)}>
@@ -290,8 +298,8 @@ function EditList({
                 </div>
               )}
             </li>
-          ),
-        )}
+          )
+        })}
       </ul>
     </div>
   )
