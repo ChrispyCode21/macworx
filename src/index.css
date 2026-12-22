@@ -729,6 +729,12 @@ p {
   gap: var(--space-8);
   font-size: var(--text-13);
 }
+.home-version {
+  width: 100%;
+  font-size: var(--text-13);
+  opacity: 0.7;
+  text-align: center;
+}
 /* The mix screen (SPEC §5.1 step 2, docs/DESIGN-PRACTICE.md §17): a .home page with its own bar and sizes from the frames. */
 .mix {
 }

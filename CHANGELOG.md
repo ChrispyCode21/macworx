@@ -14,6 +14,8 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ### Added
 
+- **Her iPad keeps up with new versions (children):** the app checks for a new version when it opens and each time she comes back to it, and changes to it on its own, but only while Home is showing, never during an assignment. Home shows the version in small print at the bottom. The parent portal is never reloaded this way.
+
 - **Audio status on an edited word (parents):** in Edit list, after you change a word or its sentence, its row says "Making audio…", then "Audio made." (or "Still needs audio."), so you can see it without scrolling to the top.
 - **Reading results (parents):** Today's assignments now says what each one was (Math, Reading with the story's title, or Spelling). Tap a reading result, there or in Results, to see each question with its choices, her choice and the right answer, as they were when she finished. Back to Results returns to the list.
 - **Audio for spelling words (parents):** after you save or edit words, the Content screen has a spoken clip made for each word that needs one, one word at a time, and shows its progress. A Make missing audio button does the same for the words already in the list. Saving never waits for audio.

@@ -25,6 +25,7 @@ import { ReadingPractice } from './screens/practice/ReadingPractice'
 import { SpellingPractice } from './screens/practice/SpellingPractice'
 import { Result, type Outcome } from './screens/Result'
 import { useAppShell } from './ui/useAppShell'
+import { changeIfReady, whenUpdateReady } from './updates'
 
 type Screen =
   | { name: 'home' }
@@ -153,6 +154,12 @@ function ChildApp() {
     refresh()
     setScreen({ name: 'home' })
   }
+  // A waiting new version is taken only with Home showing and nothing being started from it (SPEC §2, "Updates").
+  const changeOnHome = () => {
+    if (shown.current.name === 'home' && !starting.current) changeIfReady()
+  }
+  useEffect(changeOnHome)
+  useEffect(() => whenUpdateReady(changeOnHome), [])
   useEffect(() => {
     refresh()
     // Home may be showing when the connection comes back, so its numbers follow the sync.

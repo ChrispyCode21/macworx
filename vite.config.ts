@@ -29,6 +29,12 @@ export default defineConfig({
   // "1" only in a PR preview build, which shows the Pair button outside the installed app (SPEC §5.4, §6.9).
   define: {
     'import.meta.env.VITE_PREVIEW': JSON.stringify(isPreviewBranch(process.env.WORKERS_CI_BRANCH) ? '1' : ''),
+    // The small print on Home (SPEC §2): the package version and the short commit, or "dev" for a local build.
+    __APP_VERSION__: JSON.stringify(
+      `${(JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version} · ${
+        process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7) || 'dev'
+      }`,
+    ),
   },
   build: {
     rollupOptions: {
@@ -46,7 +52,8 @@ export default defineConfig({
     // Installable + offline on the iPad (SPEC §2): a web app manifest, and a service worker that
     // precaches the built app so it opens with no connection.
     VitePWA({
-      registerType: 'autoUpdate',
+      // A new worker waits until her app activates it from Home (src/updates.ts); autoUpdate would reload on any screen.
+      registerType: 'prompt',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg'],
       manifest: {
         name: 'macworx',
