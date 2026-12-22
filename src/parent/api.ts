@@ -192,7 +192,7 @@ export const removePassage = (id: number) =>
 
 /** Adds the words a parent pasted (SPEC §8). Content is shared, so it takes no `child`. */
 export const addWords = (words: readonly unknown[]) =>
-  parentCall<{ added: number; skipped: number }>('/api/parent/words', {
+  parentCall<{ added: number; skipped: number; sentencesNotAdded: string[] }>('/api/parent/words', {
     method: 'POST',
     body: JSON.stringify({ words }),
   })

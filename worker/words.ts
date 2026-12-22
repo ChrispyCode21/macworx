@@ -79,17 +79,31 @@ export async function postWords({ request, db, now }: ParentRequest): Promise<Re
   // A word already in the list (its key is unique) is left alone, not an error; what is inserted is what was added.
   // Only a clash on the key is passed over: any other refusal by the table fails the whole save.
   const rows = [...unique].map(([key, row]) => ({ key, ...row, alternates: JSON.stringify(row.alternates) }))
-  const result = await db
-    .prepare(
-      `INSERT INTO words (word, key, sentence, alternates, grade, created_at)
-       SELECT json_extract(value, '$.word'), json_extract(value, '$.key'), json_extract(value, '$.sentence'),
-         json_extract(value, '$.alternates'), json_extract(value, '$.grade'), ? FROM json_each(?) WHERE true
-       ON CONFLICT (key) DO NOTHING`,
-    )
-    .bind(now.toISOString(), JSON.stringify(rows))
-    .run()
-  const added = result.meta.changes
-  return json(201, { added, skipped: words.length - added })
+  const sent = JSON.stringify(rows)
+  const [inserted, kept] = await db.batch<{ word: string }>([
+    db
+      .prepare(
+        `INSERT INTO words (word, key, sentence, alternates, grade, created_at)
+         SELECT json_extract(value, '$.word'), json_extract(value, '$.key'), json_extract(value, '$.sentence'),
+           json_extract(value, '$.alternates'), json_extract(value, '$.grade'), ? FROM json_each(?) WHERE true
+         ON CONFLICT (key) DO NOTHING`,
+      )
+      .bind(now.toISOString(), sent),
+    // The words whose sentence wasn't added (SPEC §6.11, E37). Read after the insert, so a word just added holds the
+    // sentence sent and isn't one of them.
+    db
+      .prepare(
+        `SELECT words.word FROM json_each(?) AS sent JOIN words ON words.key = json_extract(sent.value, '$.key')
+         WHERE json_extract(sent.value, '$.sentence') NOT IN ('', words.sentence) ORDER BY sent.key`,
+      )
+      .bind(sent),
+  ])
+  const added = inserted!.meta.changes
+  return json(201, {
+    added,
+    skipped: words.length - added,
+    sentencesNotAdded: kept!.results.map((row) => row.word),
+  })
 }
 
 interface WordRow {

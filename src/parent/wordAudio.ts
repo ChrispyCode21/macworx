@@ -20,6 +20,9 @@ export type ClipRunState =
   /** How the run ended. With nothing to say, there are no lines. */
   | { status: 'ended'; lines: AudioNote[] }
 
+/** Where one word's clip is: waiting or being made, made, or not made. */
+export type ClipMark = 'making' | 'made' | 'missing'
+
 /**
  * The ids of the words with no clip. With `sent` (the words of a save), only theirs, matched by the Worker's own
  * key, since a save answers no ids.
@@ -72,10 +75,13 @@ export function createClipRun({
   list,
   make,
   onChange,
+  onMark,
 }: {
   list: () => Promise<ParentResult<{ words: WordItem[] }>>
   make: (id: number) => Promise<ParentResult<unknown>>
   onChange: (state: ClipRunState) => void
+  /** Each word's own mark as it changes; null when the word is gone. Marks outlast the run that set them. */
+  onMark: (id: number, mark: ClipMark | null) => void
 }) {
   let run: Run | null = null
   /** The call on its way. It can outlast its run, and the next call still waits for it. */
@@ -94,6 +100,7 @@ export function createClipRun({
     to.made.delete(id)
     to.missed.delete(id)
     if (!to.queue.includes(id)) to.queue.push(id)
+    onMark(id, 'making')
   }
 
   const end = (ended: Run, stop: Stop | null) => {
@@ -103,6 +110,7 @@ export function createClipRun({
     for (const id of ended.pending) ended.missed.add(id)
     for (const id of ended.queue) ended.missed.add(id)
     ended.queue = []
+    for (const id of ended.missed) onMark(id, 'missing')
     const left = ended.missed.size
     const stillNeed = left > 0 ? [info(COPY.audioStillNeed(left))] : []
     let lines: AudioNote[]
@@ -143,6 +151,7 @@ export function createClipRun({
       // An earlier run's call that the run under way left a word to: with no clip from it, the word is asked again.
       if (call && run && !run.over && run.pending.delete(call.id) && (!result.ok || call.changed))
         add(run, call.id)
+      else if (call && result.ok && !call.changed) onMark(call.id, 'made')
       return step()
     }
     const now = call.run
@@ -151,14 +160,21 @@ export function createClipRun({
     const again = now.queue.includes(call.id)
     if (result.ok) {
       now.inARow = 0
-      if (!again) now.made.add(call.id)
+      if (!again) {
+        now.made.add(call.id)
+        onMark(call.id, 'made')
+      }
       return step()
     }
     if (result.error === 'unknown_word') {
       now.queue = now.queue.filter((id) => id !== call.id)
+      onMark(call.id, null)
       return step()
     }
-    if (!again) now.missed.add(call.id)
+    if (!again) {
+      now.missed.add(call.id)
+      onMark(call.id, 'missing')
+    }
     // `busy` about the old text of a word queued again is not a miss: the word is still to be asked.
     if (result.error === 'busy' && again) return step()
     const stop = result.error === 'no_audio' ? 'unavailable' : stopFor(result.error)
@@ -181,7 +197,10 @@ export function createClipRun({
           // A list read before a clip was made, or while it is being made, still shows the word without one.
           if (to.made.has(id)) continue
           if (calling?.id !== id) add(to, id)
-          else if (calling.run !== to) to.pending.add(id)
+          else if (calling.run !== to) {
+            to.pending.add(id)
+            onMark(id, 'making')
+          }
         }
       } else {
         const stop = stopFor(result.error)
@@ -197,7 +216,7 @@ export function createClipRun({
     afterSave: (sent: readonly { word: string }[]) => read(false, sent),
     /** After an edit: the word, when the edit left it with no clip. `before` is the word as it was. */
     afterEdit: (word: WordItem, before: Pick<WordItem, 'word' | 'sentence'>) => {
-      if (word.audio !== null) return
+      if (word.audio !== null) return onMark(word.id, 'made')
       const to = current(false)
       const changed = word.word !== before.word || word.sentence !== before.sentence
       if (calling?.id === word.id) {
@@ -205,6 +224,7 @@ export function createClipRun({
         calling.edited = true
         if (changed) calling.changed = true
         if (calling.run !== to) to.pending.add(word.id)
+        onMark(word.id, 'making')
         return step()
       }
       // A clip this run just made, and an edit that kept it: an answer that crossed the clip's.

@@ -8,10 +8,12 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ### Fixed
 
+- **A sentence for a word already in the list (parents):** when you type a word that is already saved, with a new sentence, Save word list now says the sentence wasn't added and to use Edit list. Before, it only said the word was already there. The saved word still doesn't change.
 - **Her screens are a fixed size (children):** on the iPad every screen is exactly the size of the screen and stays that way. The page never scrolls or zooms, even after a pinch, a rotation, coming back to the app or typing a spelling word. When a screen has more than fits (Spelling and Reading questions in portrait, Home and the mix screen in portrait on a small iPad, a short window), the top bar and the Check row stay put and only the middle scrolls. The Reading passage still scrolls in its panel. The parent portal is unchanged.
 
 ### Added
 
+- **Audio status on an edited word (parents):** in Edit list, after you change a word or its sentence, its row says "Making audio…", then "Audio made." (or "Still needs audio."), so you can see it without scrolling to the top.
 - **Reading results (parents):** Today's assignments now says what each one was (Math, Reading with the story's title, or Spelling). Tap a reading result, there or in Results, to see each question with its choices, her choice and the right answer, as they were when she finished. Back to Results returns to the list.
 - **Audio for spelling words (parents):** after you save or edit words, the Content screen has a spoken clip made for each word that needs one, one word at a time, and shows its progress. A Make missing audio button does the same for the words already in the list. Saving never waits for audio.
 - **Spelling plays the recorded clips (children):** on a paired iPad, Play word plays the word's clip when it has one. A word without a clip, or one whose clip hasn't arrived or won't play, is said by the iPad's own voice as before. Clips need a connection; they aren't saved for offline use.

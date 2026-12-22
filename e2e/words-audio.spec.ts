@@ -42,7 +42,7 @@ async function api(page: Page, words: Word[], clip: (route: Route) => Promise<vo
       return route.fulfill({ json: { word: found } })
     }
     if (url.pathname === '/api/parent/words' && request.method() === 'POST')
-      return route.fulfill({ status: 201, json: { added: 2, skipped: 0 } })
+      return route.fulfill({ status: 201, json: { added: 2, skipped: 0, sentencesNotAdded: [] } })
     const answers: Record<string, unknown> = {
       '/api/parent/children': { children: [{ id: 1, name: 'Ada', grade: '4', initials: 'A' }] },
       '/api/parent/summary': {
@@ -172,4 +172,34 @@ test('an edit that removes a clip asks for it, with the line in the dialog; one 
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog.getByText('Audio made for 1 word.')).toBeVisible()
   expect(clips).toEqual([1])
+})
+
+test('an edited word far down the list shows its audio on its own row, until the dialog closes', async ({
+  page,
+}) => {
+  const held = gated()
+  const words = Array.from({ length: 40 }, (_, i) =>
+    word(i + 1, `word${'abcdefgh'[i >> 3]}${'abcdefgh'[i & 7]}`, 'words/a.mp3'),
+  )
+  const last = words.at(-1)!.word
+  await api(page, words, held.clip)
+  await page.goto('/parent/content')
+  const open = page.getByRole('button', { name: 'Edit list' })
+  await open.click()
+  const dialog = page.getByRole('dialog', { name: 'Edit list' })
+  await dialog.getByRole('button', { name: `Edit ${last}` }).click()
+  await dialog.getByLabel('Sentence').fill('Just one.')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+
+  const row = dialog.getByRole('listitem').filter({ hasText: last })
+  await expect(row.getByText('Making audio…')).toBeInViewport()
+  held.release()
+  await expect(row.getByText('Audio made.')).toBeInViewport()
+  await expect(dialog.getByRole('listitem').getByText('Audio made.')).toHaveCount(1)
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await open.click()
+  await expect(row).toBeVisible()
+  await expect(row.getByText('Audio made.')).toHaveCount(0)
 })
