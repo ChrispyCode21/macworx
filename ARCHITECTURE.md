@@ -129,6 +129,8 @@ D1, one database per environment (see "Hosting"). STRICT tables, from `migration
 
 `vite-plugin-pwa` generates the web app manifest and a service worker that precaches the built app, so the app opens with no connection (checked by `e2e/smoke.spec.ts`). `/api`, `/parent` and `/cdn-cgi` paths (with any query) are never served from the app shell: they always go to the network, so Cloudflare Access can ask a parent to sign in and finish signing in on this host (`src/networkOnly.ts`, tested). Icons are generated from `public/logo.svg` with `npx pwa-assets-generator` (`pwa-assets.config.ts`).
 
+The service worker is `registerType: 'prompt'`: a new worker waits instead of taking over. `src/updates.ts` registers it, checks for a new one when her app opens and on `visibilitychange` and `pageshow` (a failed check is silent), and activates the waiting one, which reloads the page once. `ChildApp` (`src/App.tsx`) calls that only while Home is showing and nothing is starting from it, so a reload never loses work in memory. `startUpdates` does nothing on `/parent`, so the portal registers nothing and has no listener: the plugin reloads every page that registers when a new worker takes over, and a parent may be typing. Home's version label is `__APP_VERSION__` (`vite.config.ts`): the `package.json` version and the first 7 characters of `WORKERS_CI_COMMIT_SHA`, or `dev`. `e2e/updates.spec.ts` serves one build as two versions from one origin to check all this.
+
 `public/_headers` sets the security headers for static assets. `vite preview` applies the same headers, minus HSTS, so a local production build runs under the production policy.
 
 ## Hosting
