@@ -83,6 +83,22 @@ describe('the app shell (SPEC §2, "Fixed screen")', () => {
     expect(drag.defaultPrevented).toBe(false)
   })
 
+  it('stops a double-tap zoom while locked, and not once unlocked', () => {
+    const { doc, lock } = fakeWindow()
+    const unlock = lock()
+    const locked = cancelable('dblclick')
+    doc.dispatchEvent(locked)
+    expect(locked.defaultPrevented).toBe(true)
+    // A touchend is never prevented: two quick taps on one pad key still type two digits.
+    const tap = cancelable('touchend')
+    doc.dispatchEvent(tap)
+    expect(tap.defaultPrevented).toBe(false)
+    unlock()
+    const unlocked = cancelable('dblclick')
+    doc.dispatchEvent(unlocked)
+    expect(unlocked.defaultPrevented).toBe(false)
+  })
+
   it('does nothing once unlocked', () => {
     const { win, doc, lock } = fakeWindow()
     lock()()

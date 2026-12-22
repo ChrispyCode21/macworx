@@ -372,6 +372,15 @@ function breaks(page: Page) {
       const across = el.scrollWidth - el.clientWidth
       if (down > 1 || across > 1) found.push(`${name(el)} is cut off by ${across} across and ${down} down`)
     }
+    // WebKit starts touch-action again from auto inside a scrolling area, so each one must block the pinch itself.
+    for (const el of html.querySelectorAll('*')) {
+      const style = getComputedStyle(el)
+      const scrolls = ['auto', 'scroll'].some((v) => style.overflowX === v || style.overflowY === v)
+      if (!scrolls) continue
+      const action = style.touchAction
+      if (action === 'auto' || action === 'manipulation' || action.includes('pinch-zoom'))
+        found.push(`${name(el)} scrolls and its touch-action "${action}" allows a pinch`)
+    }
     // Every control outside a panel sits wholly on the screen: Check, Next, Done and the rest are never off it.
     for (const el of document.querySelectorAll('button, input, a, [role="radio"]')) {
       if (el.closest(panels)) continue
@@ -502,6 +511,43 @@ test(
     await expect(page.locator('html')).toHaveCSS('touch-action', 'manipulation')
   },
 )
+
+// A real two-finger pinch (CDP touch events; Input.synthesizePinchGesture does nothing). Chromium only: WebKit has no pinch zoom to test.
+test.describe('a two-finger pinch does not zoom her app', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 1180, height: 820 } })
+
+  async function pinch(page: Page, x: number, y: number) {
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', spread: number | null) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          spread === null
+            ? []
+            : [
+                { x: x - spread, y, id: 1 },
+                { x: x + spread, y, id: 2 },
+              ],
+      })
+    await touch('touchStart', 20)
+    for (let spread = 30; spread <= 200; spread += 10) await touch('touchMove', spread)
+    await touch('touchEnd', null)
+    await page.waitForTimeout(300)
+  }
+
+  test('on Home and on the Reading passage', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'CDP touch events are Chromium only')
+    await openApp(page, false)
+    await expect(page.locator('.home-main')).toBeVisible()
+    await pinch(page, 590, 400)
+    expect(await page.evaluate(() => visualViewport!.scale)).toBe(1)
+    await page.getByRole('button', { name: 'Start Reading', exact: true }).click()
+    await expect(page.locator('.practice-passage')).toBeVisible()
+    const box = (await page.locator('.practice-passage').boundingBox())!
+    await pinch(page, box.x + box.width / 2, box.y + box.height / 2)
+    expect(await page.evaluate(() => visualViewport!.scale)).toBe(1)
+  })
+})
 
 test('Home shows Math, Spelling and Reading;Spelling and Reading open their practice, and both return to Home without any request; Shop does nothing yet', async ({
   page,
