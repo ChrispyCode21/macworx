@@ -3636,7 +3636,7 @@ p {
   color: var(--l-link);
 }
 
-/* A Split View window (507 wide and up from there): the buttons take only the width of their label, and the note, which the progress bar repeats, stays for a screen reader only, so Back, Read again and Next all fit on screen (SPEC §2). */
+/* A Split View window (507 wide and up from there): the buttons take only the width of their label and the note moves above them, so Back, Read again and Next all fit on screen (SPEC §2). */
 @media (max-width: 599px) {
   .button-action,
   .button-action-secondary {
@@ -3649,12 +3649,16 @@ p {
     gap: var(--space-8);
   }
 
-  .practice-note {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  /* The note sits above the buttons, so the buttons have the whole row; the work area gives up the height. */
+  .practice-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-8);
+    height: auto;
+  }
+
+  .practice-buttons {
+    justify-content: flex-end;
   }
 }
 
