@@ -168,6 +168,16 @@ test('a quick double tap on Check leaves her response on screen', async ({ page 
   await expect(page.getByText('Problem 2 of 20')).toBeVisible()
 })
 
+test('two quick taps on one pad key type two digits', async ({ page }) => {
+  await page.goto('/')
+  await startMath(page)
+  await padReady(page)
+  const key = (await page.getByRole('button', { name: '5', exact: true }).boundingBox())!
+  await page.mouse.click(key.x + key.width / 2, key.y + key.height / 2)
+  await page.mouse.click(key.x + key.width / 2, key.y + key.height / 2)
+  await expect(page.locator('.stacked')).toHaveAttribute('data-shown', '55')
+})
+
 test('after Check, focus moves to Next', async ({ page }) => {
   await page.goto('/')
   await startMath(page)

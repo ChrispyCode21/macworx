@@ -37,7 +37,12 @@ export function lockAppShell(win: Window = window): () => void {
     if (event.touches.length > 1) event.preventDefault()
   }
 
+  // CSS can't block a double-tap zoom and still let a panel scroll; WebKit skips the zoom when dblclick is prevented.
+  // Not touchend: two quick taps on one pad key must still type two digits.
+  const noDoubleTap = (event: Event) => event.preventDefault()
+
   root.classList.add(SHELL_CLASS)
+  doc.addEventListener('dblclick', noDoubleTap)
   settle()
   win.addEventListener('resize', settle)
   win.addEventListener('orientationchange', settleSoon)
@@ -51,6 +56,7 @@ export function lockAppShell(win: Window = window): () => void {
   return () => {
     for (const timer of timers) clearTimeout(timer)
     root.classList.remove(SHELL_CLASS)
+    doc.removeEventListener('dblclick', noDoubleTap)
     win.removeEventListener('resize', settle)
     win.removeEventListener('orientationchange', settleSoon)
     win.removeEventListener('pageshow', settleSoon)
