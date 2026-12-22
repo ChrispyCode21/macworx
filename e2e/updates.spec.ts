@@ -29,6 +29,11 @@ test.beforeEach(async () => {
   server = createServer(async (req, res) => {
     try {
       const path = new URL(req.url ?? '/', 'http://x').pathname
+      // The portal reloads itself when an API call isn't JSON (a sign-in page, src/parent/api.ts); answer with JSON.
+      if (path.startsWith('/api/')) {
+        res.writeHead(401, { 'Content-Type': 'application/json' }).end('{"error":"unauthorized"}')
+        return
+      }
       const file = path === '/' || path.startsWith('/parent') ? '/index.html' : path
       let body: string | Buffer = await readFile(join('dist', normalize(file)))
       if (file === '/index.html') {
