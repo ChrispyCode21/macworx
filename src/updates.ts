@@ -22,6 +22,9 @@ export function whenUpdateReady(fn: () => void) {
 
 /** Registers the worker and checks for a new version now, and each time the app is shown again. */
 export function startUpdates() {
+  // The parent portal shares the worker but never registers or listens: the plugin reloads every page that does when
+  // a new worker takes over, and a parent may be typing.
+  if (location.pathname === '/parent' || location.pathname.startsWith('/parent/')) return
   activate = registerSW({
     immediate: true,
     onNeedRefresh() {

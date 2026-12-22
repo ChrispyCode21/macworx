@@ -117,12 +117,20 @@ test(
   },
 )
 
-test('the parent portal is never reloaded', { tag: '@landscape' }, async ({ page }) => {
-  await installed(page, '/parent')
-  await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true))
-  await deployAndResume(page)
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.waiting != null)
-  await page.waitForTimeout(1500)
-  expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true)
-  expect(await build(page)).toBe('1')
-})
+test(
+  'the parent portal is never reloaded, even when her app changes version',
+  { tag: '@landscape' },
+  async ({ page, context }) => {
+    // Her app in one tab installs the worker; the portal sits in another, under that worker.
+    const child = await context.newPage()
+    await installed(child, '/')
+    await page.goto(origin + '/parent')
+    await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true))
+
+    await deployAndResume(child)
+    await expect.poll(() => build(child).catch(() => null)).toBe('2')
+    await page.waitForTimeout(1500)
+    expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true)
+    expect(await build(page)).toBe('1')
+  },
+)
