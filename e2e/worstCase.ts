@@ -100,10 +100,10 @@ export const WORST_SPELLING_RESULT = {
 }
 
 /**
- * Opens the app (on a paired device unless `paired` is false) whose Worker answers with worst-case content. Math seeds come from the Worker,
+ * Opens the app on a paired device whose Worker answers with worst-case content. Math seeds come from the Worker,
  * and its result stays local (the other calls answer 503, as in e2e/home.spec.ts).
  */
-export async function openWorstCase(page: Page, paired = true) {
+export async function openWorstCase(page: Page) {
   await giveSpeech(page)
   await page.route('/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
@@ -119,11 +119,10 @@ export async function openWorstCase(page: Page, paired = true) {
   })
   await page.addInitScript(
     ({ key, state }) => {
-      if (!key) return
       localStorage.setItem('macworx.deviceKey', key)
       localStorage.setItem('macworx.state', JSON.stringify(state))
     },
-    { key: paired ? KEY : null, state: WORST_STATE },
+    { key: KEY, state: WORST_STATE },
   )
   await page.goto('/')
 }

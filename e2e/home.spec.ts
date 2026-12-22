@@ -336,8 +336,11 @@ const SPLIT_VIEW: [number, number][] = [
   [1180, 550],
 ]
 
-/** The panels that may scroll (SPEC §2): the Reading passage and its hint, the practice screens', Home's and the mix screen's work areas, and the result and Pair screens (`.screen`). */
-const PANELS = '.practice-passage, .practice-companion, .practice-activity, .home-main, .screen'
+/** The panels that may scroll on every tablet (SPEC §2): the Reading passage and its hint, and the practice screens', Home's and the mix screen's work areas. */
+const PANELS = '.practice-passage, .practice-companion, .practice-activity, .home-main'
+
+/** The result and Pair screens scroll only when a Split View window is too short for them; on a full-screen iPad their buttons fit without scrolling (SPEC §2). */
+const SCROLLING_SCREEN = '.screen'
 
 /** The top bars (practice screens; Home and the mix screen). */
 const BARS = '.practice-bar, .home-bar'
@@ -357,9 +360,10 @@ async function withSafeAreas(page: Page) {
 }
 
 /** Everything that breaks the fixed screen right now, as readable lines (none when it holds). */
-function breaks(page: Page) {
+function breaks(page: Page, panels: string) {
   return page.evaluate(
     ({ panels, bars, mains }) => {
+      // (`panels` is the allowed scrolling areas at this size.)
       const name = (el: Element) =>
         el.tagName.toLowerCase() +
         (el.className && typeof el.className === 'string'
@@ -436,33 +440,47 @@ function breaks(page: Page) {
       }
       return found
     },
-    { panels: PANELS, bars: BARS, mains: MAIN_BUTTONS },
+    { panels, bars: BARS, mains: MAIN_BUTTONS },
   )
 }
 
 /** Checks `screen` at every tablet size and the Split View ones, then goes back to the size the test began at. */
 async function staysFixed(page: Page, screen: string) {
   const own = page.viewportSize()!
-  for (const [width, height] of [...TABLETS, ...SPLIT_VIEW]) {
+  const sizes = [
+    ...TABLETS.map((s) => [s, PANELS] as const),
+    ...SPLIT_VIEW.map((s) => [s, `${PANELS}, ${SCROLLING_SCREEN}`] as const),
+  ]
+  for (const [[width, height], panels] of sizes) {
     await page.setViewportSize({ width, height })
-    expect(await breaks(page), `${screen} at ${width}x${height}`).toEqual([])
+    expect(await breaks(page, panels), `${screen} at ${width}x${height}`).toEqual([])
   }
   await page.setViewportSize(own)
 }
 
-test('Pair is a fixed size on every tablet and in Split View', LANDSCAPE, async ({ page }) => {
+test('Home, the mix screen and Pair are a fixed size on every tablet', LANDSCAPE, async ({ page }) => {
   await withSafeAreas(page)
   // Pair shows only in the installed app.
   await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
-  await openWorstCase(page, false)
+  await openApp(page, false)
+  await expect(page.getByRole('button', { name: 'Pair this device' })).toBeVisible()
+  await staysFixed(page, 'Home')
   await page.getByRole('button', { name: 'Pair this device' }).click()
   await expect(page.locator('.pad[data-ready]')).toBeVisible()
-  for (const digit of '999999') await page.getByRole('button', { name: digit, exact: true }).click()
   await staysFixed(page, 'Pair')
+  await page.goto('/')
+  await openMix(page)
+  for (const [operation, level] of [
+    ['Addition', 'Easy'],
+    ['Subtraction', 'Medium'],
+    ['Division', 'Hard'],
+  ])
+    await pickCell(page, operation, level)
+  await staysFixed(page, 'the mix screen')
 })
 
 test(
-  'Home and the mix screen are a fixed size on every tablet and in Split View',
+  'Home and the mix screen with the longest content are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
     await withSafeAreas(page)
@@ -482,7 +500,7 @@ test(
 )
 
 test(
-  'Math, its result and the result of a finished assignment are a fixed size on every tablet',
+  'Math, its result and the result of a finished assignment with the longest content are a fixed size on every tablet',
   FULL,
   async ({ page }) => {
     await withSafeAreas(page)
@@ -504,7 +522,7 @@ test(
 )
 
 test(
-  'Spelling, its word after Check and its done screen are a fixed size on every tablet',
+  'Spelling, its word after Check and its done screen with the longest content are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
     await withSafeAreas(page)
@@ -536,7 +554,7 @@ test(
 )
 
 test(
-  'Reading, its questions before and after Check and its done screen are a fixed size on every tablet',
+  'Reading, its questions before and after Check and its done screen with the longest content are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
     await withSafeAreas(page)
@@ -572,6 +590,56 @@ test(
     await ready()
     await page.getByRole('button', { name: 'Done' }).click()
     await expect(page.getByText('2 of 5 right')).toBeVisible()
+    await staysFixed(page, 'the Reading done screen')
+  },
+)
+
+// The unpaired samples (the 8-word list and the sample passage) are other components, so they are walked as well.
+test(
+  'Spelling, its word after Check and its done screen are a fixed size on every tablet',
+  LANDSCAPE,
+  async ({ page }) => {
+    await withSafeAreas(page)
+    await openApp(page, false)
+    await page.getByRole('button', { name: 'Start Spelling', exact: true }).click()
+    await staysFixed(page, 'Spelling')
+    for (let n = 1; n <= 8; n++) {
+      await page.getByRole('textbox', { name: 'Type the word' }).fill('frend')
+      await page.getByRole('button', { name: 'Check' }).click()
+      await expect(page.locator('.response-equation')).toBeVisible()
+      if (n === 1) await staysFixed(page, 'Spelling after Check')
+      await skipReadyDelay(page)
+      await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
+      await page.getByRole('button', { name: n === 8 ? 'Finish' : 'Next' }).click()
+    }
+    await expect(page.getByText('You finished all 8 words!').first()).toBeVisible()
+    await staysFixed(page, 'the Spelling done screen')
+  },
+)
+
+test(
+  'Reading, its questions before and after Check and its done screen are a fixed size on every tablet',
+  LANDSCAPE,
+  async ({ page }) => {
+    await withSafeAreas(page)
+    await openApp(page, false)
+    await page.getByRole('button', { name: 'Start Reading', exact: true }).click()
+    await staysFixed(page, 'the Reading passage')
+    await skipReadyDelay(page)
+    await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByRole('progressbar', { name: 'Step 2 of 2 · Questions' })).toBeVisible()
+    await staysFixed(page, 'the Reading questions')
+    for (const radiogroup of await page.getByRole('radiogroup').all())
+      await radiogroup.getByRole('radio').first().click()
+    await skipReadyDelay(page)
+    await page.getByRole('button', { name: 'Check answers' }).click()
+    await expect(page.locator('[data-result]').first()).toBeVisible()
+    await staysFixed(page, 'the Reading questions after Check')
+    await skipReadyDelay(page)
+    await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(page.getByText('You finished the passage and its questions!').first()).toBeVisible()
     await staysFixed(page, 'the Reading done screen')
   },
 )
