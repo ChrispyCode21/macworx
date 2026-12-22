@@ -318,6 +318,8 @@ export const COPY = {
   audioAll: 'Every word has audio.',
   audioStillNeed: (n: number) =>
     `${n} ${n === 1 ? 'word still needs' : 'words still need'} audio. Choose Make missing audio to try again later.`,
+  /** One edited word's own audio, on its row in Edit list. */
+  audioRow: { making: 'Making audio…', made: 'Audio made.', missing: 'Still needs audio.' },
   audioUnavailable: "Audio can't be made right now.",
   /** A list read failed during a run. The hint is left off when the still-need line already says it. */
   audioNotChecked: (hint: boolean) =>
