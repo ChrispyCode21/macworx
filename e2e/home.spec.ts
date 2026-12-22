@@ -336,8 +336,8 @@ const SPLIT_VIEW: [number, number][] = [
   [1180, 550],
 ]
 
-/** The panels that may scroll (SPEC §2): the Reading passage and its hint, and the practice screens', Home's and the mix screen's work areas. */
-const PANELS = '.practice-passage, .practice-companion, .practice-activity, .home-main'
+/** The panels that may scroll (SPEC §2): the Reading passage and its hint, the practice screens', Home's and the mix screen's work areas, and the result and Pair screens (`.screen`). */
+const PANELS = '.practice-passage, .practice-companion, .practice-activity, .home-main, .screen'
 
 /** The top bars (practice screens; Home and the mix screen). */
 const BARS = '.practice-bar, .home-bar'
@@ -377,7 +377,8 @@ function breaks(page: Page) {
         )
       // Anything that clips or scrolls its content (overflow other than visible) must hold all of it, or be a panel.
       for (const el of document.body.querySelectorAll('*')) {
-        if (el.matches(panels) || el.closest('.visually-hidden')) continue
+        // A text box holds what she typed and scrolls it inside itself, so a long word is not a cut-off.
+        if (el.matches(`${panels}, input, textarea`) || el.closest('.visually-hidden')) continue
         const style = getComputedStyle(el)
         if (style.overflowX === 'visible' && style.overflowY === 'visible') continue
         // An ellipsis is a planned cut (her name and grade in the top bar).
