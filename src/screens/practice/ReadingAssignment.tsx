@@ -41,6 +41,7 @@ export function ReadingAssignment({ attempt, passage, numbers, child, onBack, on
   const [checking, setChecking] = useState(false)
   const [offline, setOffline] = useState(false)
   const titleId = useId()
+  const guideId = useId()
   const choicesRefs = useRef<(ChoiceGroupHandle | null)[]>([])
 
   const { questions } = passage
@@ -170,9 +171,17 @@ export function ReadingAssignment({ attempt, passage, numbers, child, onBack, on
             </div>
           </PracticePanel>
           {passage.hint && (
-            <PracticePanel as="aside" variant="soft" className="practice-companion">
+            <PracticePanel
+              as="aside"
+              variant="soft"
+              className="practice-companion"
+              tabIndex={0}
+              aria-labelledby={guideId}
+            >
               <BookOpenIcon size={24} />
-              <p className="practice-guide-title">{COPY.readingGuideTitle}</p>
+              <p id={guideId} className="practice-guide-title">
+                {COPY.readingGuideTitle}
+              </p>
               <p className="practice-guide-text">{passage.hint}</p>
             </PracticePanel>
           )}

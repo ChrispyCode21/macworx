@@ -8,6 +8,7 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ### Fixed
 
+- **A long Reading hint scrolls, and Next stays on screen in Split View (children):** a hint too long for its panel was cut off with no way to read the rest; it now scrolls inside the panel. In a 507 px wide window, Next ran off the right edge on the Reading questions; the buttons now fit.
 - **Pinch and double-tap no longer zoom her app (children):** the iPad ignored the zoom block inside the scrolling areas (Home, the passage, the work areas and the result), and a double tap could still zoom. Both are blocked now. Quick repeated taps on a number pad key still type each digit. The parent portal still zooms.
 - **A sentence for a word already in the list (parents):** when you type a word that is already saved, with a new sentence, Save word list now says the sentence wasn't added and to use Edit list. Before, it only said the word was already there. The saved word still doesn't change.
 - **Her screens are a fixed size (children):** on the iPad every screen is exactly the size of the screen and stays that way. The page never scrolls or zooms, even after a pinch, a rotation, coming back to the app or typing a spelling word. When a screen has more than fits (Spelling and Reading questions in portrait, Home and the mix screen in portrait on a small iPad, a short window), the top bar and the Check row stay put and only the middle scrolls. The Reading passage still scrolls in its panel. The parent portal is unchanged.

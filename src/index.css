@@ -146,7 +146,7 @@ html.child-app {
 }
 
 /* touch-action isn't inherited, and WebKit starts again from auto inside every scrolling area, so each one blocks the pinch itself. */
-.child-app :is(.practice-activity, .practice-passage, .home-main, .screen) {
+.child-app :is(.practice-activity, .practice-passage, .practice-companion, .home-main, .screen) {
   touch-action: pan-x pan-y;
 }
 
@@ -3636,6 +3636,28 @@ p {
   color: var(--l-link);
 }
 
+/* A Split View window (507 wide and up from there): the buttons take only the width of their label, and the note, which the progress bar repeats, stays for a screen reader only, so Back, Read again and Next all fit on screen (SPEC §2). */
+@media (max-width: 599px) {
+  .button-action,
+  .button-action-secondary {
+    min-width: 0;
+    padding: 0 var(--space-16);
+    white-space: nowrap;
+  }
+
+  .practice-buttons {
+    gap: var(--space-8);
+  }
+
+  .practice-note {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .button-crumb {
   display: inline-flex;
   align-items: center;
@@ -3942,10 +3964,13 @@ p {
   overflow: hidden;
 }
 
+/* A long hint scrolls inside its panel. */
 .practice-companion {
   gap: var(--space-12);
+  min-height: 0;
   padding: var(--space-24);
   color: var(--l-link);
+  overflow-y: auto;
 }
 
 .practice-guide-title {

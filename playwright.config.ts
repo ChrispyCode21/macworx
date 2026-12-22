@@ -1,9 +1,19 @@
+import { basename } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
 // Browser checks of the built app (SPEC §2): the app runs on an iPad, installed from Safari.
 // WebKit stands in for iPad Safari; Chromium catches engine-specific layout bugs. A phone width (402, the native
 // phone frame in docs/DESIGN.md) runs only e2e/phone.spec.ts.
-const PORT = 4173
+// The port is 4173 in CI. Elsewhere PLAYWRIGHT_PORT sets it, or else the checkout's folder name does (4173 to 4672),
+// so two worktrees can run Playwright at once.
+function pickPort(): number {
+  if (process.env.PLAYWRIGHT_PORT) return Number(process.env.PLAYWRIGHT_PORT)
+  if (process.env.CI) return 4173
+  let hash = 0
+  for (const char of basename(process.cwd())) hash = (hash * 31 + char.charCodeAt(0)) % 500
+  return 4173 + hash
+}
+const PORT = pickPort()
 
 const ipads = [
   { name: 'portrait', viewport: { width: 820, height: 1180 } },
