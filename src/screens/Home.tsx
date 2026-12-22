@@ -166,6 +166,7 @@ export function Home({
             <LockKeyholeIcon size={14} />
             {COPY.homeFooterRight}
           </span>
+          <span className="home-version">{__APP_VERSION__}</span>
         </footer>
       </main>
     </div>
