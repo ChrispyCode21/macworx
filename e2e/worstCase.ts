@@ -81,7 +81,8 @@ export const WORST_WORDS = [
   {
     id: 4,
     word: 'p'.repeat(SPELLING.wordLength),
-    sentence: words(40, 's').slice(0, SPELLING.sentenceLength),
+    // Exactly the limit: enough filler, cut to length.
+    sentence: words(SPELLING.sentenceLength, 's').slice(0, SPELLING.sentenceLength),
     alternates: [],
     audio: null,
   },
