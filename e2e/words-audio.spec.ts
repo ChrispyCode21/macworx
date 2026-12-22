@@ -42,7 +42,7 @@ async function api(page: Page, words: Word[], clip: (route: Route) => Promise<vo
       return route.fulfill({ json: { word: found } })
     }
     if (url.pathname === '/api/parent/words' && request.method() === 'POST')
-      return route.fulfill({ status: 201, json: { added: 2, skipped: 0 } })
+      return route.fulfill({ status: 201, json: { added: 2, skipped: 0, sentencesNotAdded: [] } })
     const answers: Record<string, unknown> = {
       '/api/parent/children': { children: [{ id: 1, name: 'Ada', grade: '4', initials: 'A' }] },
       '/api/parent/summary': {

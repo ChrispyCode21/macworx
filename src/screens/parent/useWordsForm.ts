@@ -119,7 +119,8 @@ export function useWordsForm(onSaved: (words: readonly WordEntry[]) => void) {
       if (text) setNote({ tone: 'warn', text })
       return
     }
-    setNote({ tone: 'info', text: COPY.wordsAdded(result.body.added, result.body.skipped) })
+    const { added, skipped, sentencesNotAdded } = result.body
+    setNote({ tone: 'info', text: COPY.wordsAdded(added, skipped, sentencesNotAdded) })
     // Their clips are asked for apart from the save, which is done whatever comes of them.
     onSaved(sendable)
     // Only the text that was saved goes: words typed meanwhile (after it) stay. A word that stays keeps its added
