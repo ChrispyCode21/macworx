@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addDays, generateMathAssignment } from '../src/engine'
+import { addDays, generateMathAssignment, SPELLING } from '../src/engine'
 import { fastClock, skipReadyDelay } from './readyDelay'
 import { openMix, pickCell, startMath } from './mix'
 import { giveSpeech } from './speech'
+import { openWorstCase, WORST_TITLE } from './worstCase'
 
 // Her numbers on Home and the streak bonus on the result (SPEC §5.1, §6.8). The Worker is never reachable
 // here (every /api call answers 503), so what shows is the stored state plus the results not yet sent.
@@ -329,8 +330,23 @@ const TABLETS: [number, number][] = [
   [1366, 1024],
 ]
 
-/** The panels that may scroll (SPEC §2): the Reading passage, and the practice screens', Home's and the mix screen's work areas. */
-const PANELS = '.practice-passage, .practice-activity, .home-main'
+/** Two Split View windows (SPEC §2): the narrowest one, 507 wide, and a short one, 550 high. */
+const SPLIT_VIEW: [number, number][] = [
+  [507, 1180],
+  [1180, 550],
+]
+
+/** The panels that may scroll on every tablet (SPEC §2): the Reading passage and its hint, and the practice screens', Home's and the mix screen's work areas. */
+const PANELS = '.practice-passage, .practice-companion, .practice-activity, .home-main'
+
+/** The result and Pair screens scroll only when a Split View window is too short for them; on a full-screen iPad their buttons fit without scrolling (SPEC §2). */
+const SCROLLING_SCREEN = '.screen'
+
+/** The top bars (practice screens; Home and the mix screen). */
+const BARS = '.practice-bar, .home-bar'
+
+/** The main buttons: the actions row, and Start on the mix screen. Done is in the actions row. */
+const MAIN_BUTTONS = '.practice-buttons button, .mix-start button'
 
 /** The safe areas of an installed iPad (status bar 24, home indicator 20); env() is 0 in the browser. */
 async function withSafeAreas(page: Page) {
@@ -344,61 +360,100 @@ async function withSafeAreas(page: Page) {
 }
 
 /** Everything that breaks the fixed screen right now, as readable lines (none when it holds). */
-function breaks(page: Page) {
-  return page.evaluate((panels) => {
-    const name = (el: Element) =>
-      el.tagName.toLowerCase() +
-      (el.className && typeof el.className === 'string'
-        ? `.${el.className.trim().split(/\s+/).join('.')}`
-        : '')
-    const found: string[] = []
-    const html = document.documentElement
-    if (!html.classList.contains('child-app')) found.push('the app shell is off')
-    window.scrollTo(9999, 9999)
-    if (scrollX !== 0 || scrollY !== 0) found.push(`the page scrolls to ${scrollX},${scrollY}`)
-    window.scrollTo(0, 0)
-    if (html.scrollHeight > html.clientHeight || html.scrollWidth > html.clientWidth)
-      found.push(
-        `the page is ${html.scrollWidth}x${html.scrollHeight} in ${html.clientWidth}x${html.clientHeight}`,
-      )
-    // Anything that clips or scrolls its content (overflow other than visible) must hold all of it, or be a panel.
-    for (const el of document.body.querySelectorAll('*')) {
-      if (el.matches(panels) || el.closest('.visually-hidden')) continue
-      const style = getComputedStyle(el)
-      if (style.overflowX === 'visible' && style.overflowY === 'visible') continue
-      // An ellipsis is a planned cut (her name and grade in the top bar).
-      if (style.textOverflow === 'ellipsis') continue
-      const down = el.scrollHeight - el.clientHeight
-      const across = el.scrollWidth - el.clientWidth
-      if (down > 1 || across > 1) found.push(`${name(el)} is cut off by ${across} across and ${down} down`)
-    }
-    // WebKit starts touch-action again from auto inside a scrolling area, so each one must block the pinch itself.
-    for (const el of html.querySelectorAll('*')) {
-      const style = getComputedStyle(el)
-      const scrolls = ['auto', 'scroll'].some((v) => style.overflowX === v || style.overflowY === v)
-      if (!scrolls) continue
-      const action = style.touchAction
-      if (action === 'auto' || action === 'manipulation' || action.includes('pinch-zoom'))
-        found.push(`${name(el)} scrolls and its touch-action "${action}" allows a pinch`)
-    }
-    // Every control outside a panel sits wholly on the screen: Check, Next, Done and the rest are never off it.
-    for (const el of document.querySelectorAll('button, input, a, [role="radio"]')) {
-      if (el.closest(panels)) continue
-      const box = el.getBoundingClientRect()
-      if (box.width === 0 && box.height === 0) continue
-      if (box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1)
-        found.push(`${name(el)} "${el.textContent?.trim()}" is off the screen at ${Math.round(box.bottom)}`)
-    }
-    return found
-  }, PANELS)
+function breaks(page: Page, panels: string) {
+  return page.evaluate(
+    ({ panels, bars, mains }) => {
+      // (`panels` is the allowed scrolling areas at this size.)
+      const name = (el: Element) =>
+        el.tagName.toLowerCase() +
+        (el.className && typeof el.className === 'string'
+          ? `.${el.className.trim().split(/\s+/).join('.')}`
+          : '')
+      const found: string[] = []
+      const html = document.documentElement
+      if (!html.classList.contains('child-app')) found.push('the app shell is off')
+      window.scrollTo(9999, 9999)
+      if (scrollX !== 0 || scrollY !== 0) found.push(`the page scrolls to ${scrollX},${scrollY}`)
+      window.scrollTo(0, 0)
+      if (html.scrollHeight > html.clientHeight || html.scrollWidth > html.clientWidth)
+        found.push(
+          `the page is ${html.scrollWidth}x${html.scrollHeight} in ${html.clientWidth}x${html.clientHeight}`,
+        )
+      // Anything that clips or scrolls its content (overflow other than visible) must hold all of it, or be a panel.
+      for (const el of document.body.querySelectorAll('*')) {
+        // A text box holds what she typed and scrolls it inside itself, so a long word is not a cut-off.
+        if (el.matches(`${panels}, input, textarea`) || el.closest('.visually-hidden')) continue
+        const style = getComputedStyle(el)
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue
+        // An ellipsis is a planned cut (her name and grade in the top bar).
+        if (style.textOverflow === 'ellipsis') continue
+        const down = el.scrollHeight - el.clientHeight
+        const across = el.scrollWidth - el.clientWidth
+        if (down > 1 || across > 1) found.push(`${name(el)} is cut off by ${across} across and ${down} down`)
+      }
+      // WebKit starts touch-action again from auto inside a scrolling area, so each one must block the pinch itself.
+      for (const el of html.querySelectorAll('*')) {
+        const style = getComputedStyle(el)
+        const scrolls = ['auto', 'scroll'].some((v) => style.overflowX === v || style.overflowY === v)
+        if (!scrolls) continue
+        const action = style.touchAction
+        if (action === 'auto' || action === 'manipulation' || action.includes('pinch-zoom'))
+          found.push(`${name(el)} scrolls and its touch-action "${action}" allows a pinch`)
+      }
+      // Every control outside a panel sits wholly on the screen: Check, Next, Done and the rest are never off it.
+      for (const el of document.querySelectorAll('button, input, a, [role="radio"]')) {
+        if (el.closest(panels)) continue
+        const box = el.getBoundingClientRect()
+        if (box.width === 0 && box.height === 0) continue
+        if (box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1)
+          found.push(`${name(el)} "${el.textContent?.trim()}" is off the screen at ${Math.round(box.bottom)}`)
+      }
+      // The top bar, and everything in it, is wholly on the screen.
+      for (const bar of document.querySelectorAll(bars)) {
+        for (const el of [bar, ...bar.querySelectorAll('*')]) {
+          const box = el.getBoundingClientRect()
+          if (el.closest('.visually-hidden') || (box.width === 0 && box.height === 0)) continue
+          if (box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1)
+            found.push(`${name(el)} in the top bar is off the screen at ${Math.round(box.right)}`)
+        }
+      }
+      // A main button is what is found at its own center: nothing covers it, and it is on the screen. Start sits
+      // in a scrolling work area, so that area scrolls to it first and goes back.
+      for (const el of document.querySelectorAll(mains)) {
+        const area = el.closest(panels)
+        const before = area?.scrollTop ?? 0
+        if (area) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        const box = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        if (!hit || !el.contains(hit))
+          found.push(`${name(el)} "${el.textContent?.trim()}" is not what is at its own center`)
+        if (area) area.scrollTop = before
+      }
+      // A panel that has more than fits must scroll.
+      for (const el of document.querySelectorAll(panels)) {
+        const style = getComputedStyle(el)
+        const scrolls = (v: string) => v === 'auto' || v === 'scroll'
+        if (el.scrollHeight - el.clientHeight > 1 && !scrolls(style.overflowY))
+          found.push(`${name(el)} has more content than fits and can't scroll`)
+        if (el.scrollWidth - el.clientWidth > 1 && !scrolls(style.overflowX))
+          found.push(`${name(el)} is wider than it fits and can't scroll`)
+      }
+      return found
+    },
+    { panels, bars: BARS, mains: MAIN_BUTTONS },
+  )
 }
 
-/** Checks `screen` at every tablet size, then goes back to the size the test began at. */
+/** Checks `screen` at every tablet size and the Split View ones, then goes back to the size the test began at. */
 async function staysFixed(page: Page, screen: string) {
   const own = page.viewportSize()!
-  for (const [width, height] of TABLETS) {
+  const sizes = [
+    ...TABLETS.map((s) => [s, PANELS] as const),
+    ...SPLIT_VIEW.map((s) => [s, `${PANELS}, ${SCROLLING_SCREEN}`] as const),
+  ]
+  for (const [[width, height], panels] of sizes) {
     await page.setViewportSize({ width, height })
-    expect(await breaks(page), `${screen} at ${width}x${height}`).toEqual([])
+    expect(await breaks(page, panels), `${screen} at ${width}x${height}`).toEqual([])
   }
   await page.setViewportSize(own)
 }
@@ -425,11 +480,31 @@ test('Home, the mix screen and Pair are a fixed size on every tablet', LANDSCAPE
 })
 
 test(
-  'Math, its result and the result of a finished assignment are a fixed size on every tablet',
+  'Home and the mix screen with the longest content are a fixed size on every tablet',
+  LANDSCAPE,
+  async ({ page }) => {
+    await withSafeAreas(page)
+    await openWorstCase(page)
+    await expect(page.getByRole('button', { name: 'Start Math', exact: true })).toBeVisible()
+    await expect(page.locator('.home-progress')).toContainText('9,999,999')
+    await staysFixed(page, 'Home')
+    await openMix(page)
+    for (const [operation, level] of [
+      ['Addition', 'Easy'],
+      ['Subtraction', 'Medium'],
+      ['Division', 'Hard'],
+    ])
+      await pickCell(page, operation, level)
+    await staysFixed(page, 'the mix screen')
+  },
+)
+
+test(
+  'Math, its result and the result of a finished assignment with the longest content are a fixed size on every tablet',
   FULL,
   async ({ page }) => {
     await withSafeAreas(page)
-    await openApp(page, false, { 'macworx.seeds': [31] })
+    await openWorstCase(page)
     await startMath(page)
     await expect(page.locator('.pad[data-ready]')).toBeVisible()
     await staysFixed(page, 'Math')
@@ -447,12 +522,13 @@ test(
 )
 
 test(
-  'Spelling, its word after Check and its done screen are a fixed size on every tablet',
+  'Spelling, its word after Check and its done screen with the longest content are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
     await withSafeAreas(page)
-    await openApp(page, false)
+    await openWorstCase(page)
     await page.getByRole('button', { name: 'Start Spelling', exact: true }).click()
+    await expect(page.getByRole('progressbar', { name: 'Word 1 of 2' })).toBeVisible()
     await staysFixed(page, 'Spelling')
     // The compact sizes (docs/DESIGN-PRACTICE.md §3): the word box keeps 78 in the frame and gives height back below.
     const box = () => page.locator('.word-box').evaluate((el) => el.getBoundingClientRect().height)
@@ -460,6 +536,73 @@ test(
     expect(await box(), 'the word box keeps its 78 in the 1194x834 frame').toBeGreaterThanOrEqual(77)
     await page.setViewportSize({ width: 1133, height: 744 })
     expect(await box(), 'the word box gives height back on a short tablet').toBeLessThan(60)
+    for (let n = 1; n <= 2; n++) {
+      // The first word is the longest one, and she types the most the box takes.
+      await page
+        .getByRole('textbox', { name: 'Type the word' })
+        .fill(n === 1 ? 'q'.repeat(SPELLING.typedLength) : 'frend')
+      await page.getByRole('button', { name: 'Check' }).click()
+      await expect(page.locator('.response-equation')).toBeVisible()
+      await staysFixed(page, `Spelling word ${n} after Check`)
+      await skipReadyDelay(page)
+      await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
+      await page.getByRole('button', { name: n === 2 ? 'Finish' : 'Next' }).click()
+    }
+    await expect(page.getByText('You got 1 of 2 words right!').first()).toBeVisible()
+    await staysFixed(page, 'the Spelling done screen')
+  },
+)
+
+test(
+  'Reading, its questions before and after Check and its done screen with the longest content are a fixed size on every tablet',
+  LANDSCAPE,
+  async ({ page }) => {
+    await withSafeAreas(page)
+    await openWorstCase(page)
+    await page.getByRole('button', { name: 'Start Reading', exact: true }).click()
+    await expect(page.getByRole('heading', { name: WORST_TITLE })).toBeVisible()
+    await staysFixed(page, 'the Reading passage')
+    const ready = async () => {
+      await skipReadyDelay(page)
+      await expect(page.locator('.practice-buttons button[data-ready]').last()).toBeVisible()
+    }
+    await ready()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByRole('progressbar', { name: 'Step 2 of 2 · Questions' })).toBeVisible()
+    // Five questions are three pairs: the first pair has Read again and Next, the second adds Back, the third has Check.
+    for (const pair of [1, 2, 3]) {
+      await staysFixed(page, `the Reading questions, pair ${pair}`)
+      for (const radiogroup of await page.getByRole('radiogroup').all())
+        await radiogroup.getByRole('radio').first().click()
+      await ready()
+      if (pair < 3) await page.getByRole('button', { name: 'Next', exact: true }).click()
+    }
+    await page.getByRole('button', { name: 'Check answers' }).click()
+    await expect(page.locator('[data-result]').first()).toBeVisible()
+    await staysFixed(page, 'the Reading questions after Check')
+    await ready()
+    // Back to the pair before: two long explanations.
+    await page.locator('.practice-buttons').getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(page.locator('[data-result]')).toHaveCount(2)
+    await staysFixed(page, 'the Reading questions after Check, pair 2')
+    await ready()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await ready()
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(page.getByText('2 of 5 right')).toBeVisible()
+    await staysFixed(page, 'the Reading done screen')
+  },
+)
+
+// The unpaired samples (the 8-word list and the sample passage) are other components, so they are walked as well.
+test(
+  'Spelling, its word after Check and its done screen are a fixed size on every tablet',
+  LANDSCAPE,
+  async ({ page }) => {
+    await withSafeAreas(page)
+    await openApp(page, false)
+    await page.getByRole('button', { name: 'Start Spelling', exact: true }).click()
+    await staysFixed(page, 'Spelling')
     for (let n = 1; n <= 8; n++) {
       await page.getByRole('textbox', { name: 'Type the word' }).fill('frend')
       await page.getByRole('button', { name: 'Check' }).click()
