@@ -47,7 +47,13 @@ const wordsForm = (over: Partial<WordsForm> = {}): WordsForm => ({
   removeAlternate: () => {},
   ...over,
 })
-const audio: WordAudio = { state: { status: 'idle' }, afterSave: noop, afterEdit: noop, makeMissing: noop }
+const audio: WordAudio = {
+  state: { status: 'idle' },
+  marks: new Map(),
+  afterSave: noop,
+  afterEdit: noop,
+  makeMissing: noop,
+}
 const render = (draft: string, over: Partial<PassageForm> = {}, words: Partial<WordsForm> = {}) =>
   renderToStaticMarkup(<ContentScreen form={form(draft, over)} words={wordsForm(words)} audio={audio} />)
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/'/g, '&#x27;').replace(/"/g, '&quot;')
