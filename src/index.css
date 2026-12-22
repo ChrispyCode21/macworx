@@ -145,6 +145,11 @@ html.child-app {
   overscroll-behavior: contain;
 }
 
+/* touch-action isn't inherited, and WebKit starts again from auto inside every scrolling area, so each one blocks the pinch itself. */
+.child-app :is(.practice-activity, .practice-passage, .home-main, .screen) {
+  touch-action: pan-x pan-y;
+}
+
 /* Result and Pair are one panel: centered, and scrolling from the top if a window is too short (Split View). */
 .child-app .screen {
   justify-content: flex-start;
