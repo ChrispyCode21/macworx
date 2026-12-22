@@ -126,11 +126,24 @@ describe('WordsCard', () => {
     expect(html).toContain('2 words still need audio.')
   })
 
+  it('says which skipped words had a sentence that was not added, naming 10 at most', () => {
+    const last = ' To add or change a sentence, use Edit list.'
+    const text = (...words: string[]) => COPY.wordsAdded(0, words.length, words)
+    expect(text('rain')).toBe(
+      `Added 0 words. 1 was already there. The sentence for "rain" wasn't added.${last}`,
+    )
+    expect(text('rain', 'their')).toContain(` The sentences for "rain" and "their" weren't added.${last}`)
+    expect(text('a', 'b', 'c')).toContain(` The sentences for "a", "b" and "c" weren't added.${last}`)
+    const many = Array.from({ length: 13 }, (_, i) => `w${i + 1}`)
+    expect(text(...many)).toContain(` "w9", "w10" and 3 more weren't added.${last}`)
+    expect(text(...many)).not.toContain('w11')
+  })
+
   it('says how many words were added and how many were already there, and shows Saving… while one is sent', () => {
-    expect(COPY.wordsAdded(3, 0)).toBe('Added 3 words.')
-    expect(COPY.wordsAdded(1, 1)).toBe('Added 1 word. 1 was already there.')
-    expect(COPY.wordsAdded(0, 2)).toBe('Added 0 words. 2 were already there.')
-    expect(render({ note: { tone: 'info', text: COPY.wordsAdded(2, 1) } })).toContain('Added 2 words.')
+    expect(COPY.wordsAdded(3, 0, [])).toBe('Added 3 words.')
+    expect(COPY.wordsAdded(1, 1, [])).toBe('Added 1 word. 1 was already there.')
+    expect(COPY.wordsAdded(0, 2, [])).toBe('Added 0 words. 2 were already there.')
+    expect(render({ note: { tone: 'info', text: COPY.wordsAdded(2, 1, []) } })).toContain('Added 2 words.')
     expect(render({ count: 2, saving: true })).toMatch(/<button[^>]*disabled=""[^>]*>Saving…/)
   })
 })

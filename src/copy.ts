@@ -15,6 +15,19 @@ const MATH_INSTRUCTION: Record<Operation, string> = {
   division: 'Divide the numbers.',
 }
 
+/** The most words one line names; the rest are counted. */
+const MAX_NAMED = 10
+
+/** Which skipped words were typed with a sentence that wasn't added, and where to add it (SPEC §5.3). */
+function sentencesKept(words: readonly string[]): string {
+  const named = words.slice(0, MAX_NAMED).map((word) => `"${word}"`)
+  if (words.length > MAX_NAMED) named.push(`${words.length - MAX_NAMED} more`)
+  const last = named.pop()
+  const list = named.length > 0 ? `${named.join(', ')} and ${last}` : last
+  const what = words.length === 1 ? `The sentence for ${list} wasn't` : `The sentences for ${list} weren't`
+  return `${what} added. To add or change a sentence, use Edit list.`
+}
+
 const OPERATION_NAME: Record<Operation, string> = {
   addition: 'Addition',
   subtraction: 'Subtraction',
@@ -286,10 +299,10 @@ export const COPY = {
   wordsMoreProblems: (n: number) => `…and ${n} more to fix.`,
   wordsUse: 'This list will be used in spelling practice.',
   wordsSave: 'Save word list',
-  wordsAdded: (added: number, skipped: number) =>
+  wordsAdded: (added: number, skipped: number, sentencesNotAdded: readonly string[]) =>
     `Added ${added} ${added === 1 ? 'word' : 'words'}.${
       skipped > 0 ? ` ${skipped} ${skipped === 1 ? 'was' : 'were'} already there.` : ''
-    }`,
+    }${sentencesNotAdded.length > 0 ? ` ${sentencesKept(sentencesNotAdded)}` : ''}`,
   wordsEdit: 'Edit list',
   wordsEditHeading: 'Edit list',
   wordsEditClose: 'Close',

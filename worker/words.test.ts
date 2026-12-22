@@ -29,7 +29,7 @@ describe('POST /api/parent/words', () => {
       { word: 'favourite', alternates: ['favorite'], grade: 2 },
       { word: 'their', sentence: 'They ate their dinner.' },
     )
-    expect([status, body]).toEqual([201, { added: 3, skipped: 0 }])
+    expect([status, body]).toEqual([201, { added: 3, skipped: 0, sentencesNotAdded: [] }])
     expect(await stored()).toEqual([
       { word: 'because', key: 'because', sentence: '', alternates: '[]', grade: null },
       { word: 'favourite', key: 'favourite', sentence: '', alternates: '["favorite"]', grade: 2 },
@@ -40,16 +40,46 @@ describe('POST /api/parent/words', () => {
   it('E17: a word already in the list is skipped, ignoring capitals, and the result says so', async () => {
     await add({ word: 'friend' })
     const { status, body } = await add({ word: 'Friend' })
-    expect([status, body]).toEqual([201, { added: 0, skipped: 1 }])
+    expect([status, body]).toEqual([201, { added: 0, skipped: 1, sentencesNotAdded: [] }])
     expect(await stored()).toHaveLength(1)
     // The same word with another apostrophe or accent form is the same word, as in her typing.
     await add({ word: 'don’t' }, { word: 'café' })
-    expect((await add({ word: "don't" }, { word: 'café' })).body).toEqual({ added: 0, skipped: 2 })
+    expect((await add({ word: "don't" }, { word: 'café' })).body).toEqual({
+      added: 0,
+      skipped: 2,
+      sentencesNotAdded: [],
+    })
+  })
+
+  it('E37: names a skipped word whose sentence was not added, as it is saved, and leaves the word alone', async () => {
+    await add({ word: 'rain' }, { word: 'their', sentence: 'They ate their dinner.' }, { word: 'because' })
+    await t.db.prepare("UPDATE words SET audio = 'words/a.mp3'").run()
+    const before = await t.db.prepare('SELECT * FROM words ORDER BY id').all()
+
+    const none = await add({ word: 'Rain', sentence: 'I play in the rain.' })
+    expect([none.status, none.body]).toEqual([201, { added: 0, skipped: 1, sentencesNotAdded: ['rain'] }])
+    const another = await add({ word: 'their', sentence: 'It is their dog.' })
+    expect(another.body).toEqual({ added: 0, skipped: 1, sentencesNotAdded: ['their'] })
+    const same = await add({ word: 'their', sentence: ' They ate their dinner. ' })
+    expect(same.body).toEqual({ added: 0, skipped: 1, sentencesNotAdded: [] })
+
+    expect((await t.db.prepare('SELECT * FROM words ORDER BY id').all()).results).toEqual(before.results)
+  })
+
+  it('names them in the order sent, without the new words or the ones sent with no sentence', async () => {
+    await add({ word: 'rain' }, { word: 'their' }, { word: 'because' })
+    const { body } = await add(
+      { word: 'their', sentence: 'It is their dog.' },
+      { word: 'snow', sentence: 'Snow is cold.' },
+      { word: 'because' },
+      { word: 'rain', sentence: 'I play in the rain.' },
+    )
+    expect(body).toEqual({ added: 1, skipped: 3, sentencesNotAdded: ['their', 'rain'] })
   })
 
   it('skips a word repeated inside one save, and counts it as skipped', async () => {
     const { body } = await add({ word: 'again' }, { word: 'AGAIN' }, { word: 'other' })
-    expect(body).toEqual({ added: 2, skipped: 1 })
+    expect(body).toEqual({ added: 2, skipped: 1, sentencesNotAdded: [] })
     expect((await stored()).map((r) => r.word)).toEqual(['again', 'other'])
   })
 
@@ -90,7 +120,7 @@ describe('POST /api/parent/words', () => {
       return `w${out}`
     }
     const words = Array.from({ length: 500 }, (_, i) => ({ word: letters(i) }))
-    expect((await add(...words)).body).toEqual({ added: 500, skipped: 0 })
+    expect((await add(...words)).body).toEqual({ added: 500, skipped: 0, sentencesNotAdded: [] })
     const over = await add(...words, { word: 'one' })
     expect([over.status, over.body.error]).toEqual([400, 'bad_word'])
   })
@@ -99,8 +129,9 @@ describe('POST /api/parent/words', () => {
     expect((await add({ word: 'colour', alternates: ['color'] }, { word: 'color' })).body).toEqual({
       added: 2,
       skipped: 0,
+      sentencesNotAdded: [],
     })
-    expect((await add()).body).toEqual({ added: 0, skipped: 0 })
+    expect((await add()).body).toEqual({ added: 0, skipped: 0, sentencesNotAdded: [] })
   })
 
   it('a word repeated in one save is one word: the first sentence, every alternate, and the repeats are skipped', async () => {
@@ -109,7 +140,7 @@ describe('POST /api/parent/words', () => {
       { word: 'Favourite', sentence: 'My favourite colour.', alternates: ['favorite'], grade: 3 },
       { word: 'favourite', alternates: ['favorite', 'favourit\u00e9'] },
     )
-    expect(body).toEqual({ added: 1, skipped: 2 })
+    expect(body).toEqual({ added: 1, skipped: 2, sentencesNotAdded: [] })
     expect(await stored()).toEqual([
       {
         word: 'favourite',
@@ -363,7 +394,7 @@ describe('DELETE /api/parent/words/:id', () => {
   it('a deleted word can be added again, and it needs Access', async () => {
     await add({ word: 'again' })
     await call('DELETE', `/api/parent/words/${await idOf('again')}`)
-    expect((await add({ word: 'again' })).body).toEqual({ added: 1, skipped: 0 })
+    expect((await add({ word: 'again' })).body).toEqual({ added: 1, skipped: 0, sentencesNotAdded: [] })
     expect((await t.call('DELETE', '/api/parent/words/1', { key: null })).status).toBe(401)
   })
 })

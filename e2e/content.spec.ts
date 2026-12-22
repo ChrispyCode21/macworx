@@ -25,7 +25,7 @@ async function api(page: Page, save: { status: number; json: unknown } = { statu
     const url = new URL(route.request().url())
     if (route.request().method() === 'POST' && url.pathname === '/api/parent/words') {
       savedWords.push(route.request().postDataJSON())
-      return route.fulfill({ status: 201, json: { added: 2, skipped: 1 } })
+      return route.fulfill({ status: 201, json: { added: 2, skipped: 1, sentencesNotAdded: [] } })
     }
     if (route.request().method() === 'POST' && url.pathname === '/api/parent/passages') {
       saved.push(route.request().postDataJSON())
@@ -129,6 +129,25 @@ test('pasted words are counted and checked, saved, and the box is cleared with h
   ])
 })
 
+test('a sentence typed for a word already in the list is named as not added', async ({ page }) => {
+  await api(page)
+  await page.route('/api/parent/words', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 201, json: { added: 0, skipped: 1, sentencesNotAdded: ['rain'] } })
+      : route.fallback(),
+  )
+  await page.goto('/parent/content')
+  await wordsBox(page).fill("rain: It's fun to play in the rain.")
+  await saveWords(page).click()
+
+  await expect(
+    page.getByText(
+      'Added 0 words. 1 was already there. The sentence for "rain" wasn\'t added. To add or change a sentence, use Edit list.',
+    ),
+  ).toBeVisible()
+  await expect(wordsBox(page)).toHaveValue('')
+})
+
 test('a word that fails the checks says what to fix and keeps Save off, and the words survive a tab switch', async ({
   page,
 }) => {
@@ -162,7 +181,7 @@ test('a save in flight is sent once, keeps what is typed meanwhile, and a refuse
     await gate
     return refuse
       ? route.fulfill({ status: 400, json: { error: 'bad_word', problems: ['x'] } })
-      : route.fulfill({ status: 201, json: { added: 2, skipped: 0 } })
+      : route.fulfill({ status: 201, json: { added: 2, skipped: 0, sentencesNotAdded: [] } })
   })
   await page.goto('/parent/content')
   await wordsBox(page).fill('one\ntwo')

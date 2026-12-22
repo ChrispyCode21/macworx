@@ -9,7 +9,7 @@ async function api(page: Page) {
     const url = new URL(route.request().url())
     if (route.request().method() === 'POST' && url.pathname === '/api/parent/words') {
       saved.push(route.request().postDataJSON())
-      return route.fulfill({ status: 201, json: { added: 2, skipped: 0 } })
+      return route.fulfill({ status: 201, json: { added: 2, skipped: 0, sentencesNotAdded: [] } })
     }
     const answers: Record<string, unknown> = {
       '/api/parent/children': { children: [{ id: 1, name: 'Ada', grade: '4', initials: 'A' }] },
