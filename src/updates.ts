@@ -33,7 +33,7 @@ export function startUpdates() {
       check()
     },
   })
-  addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check())
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check())
   addEventListener('pageshow', check)
 }
 
