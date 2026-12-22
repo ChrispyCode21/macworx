@@ -48,7 +48,7 @@ Standing instructions for every Claude session in this repo. Every run reads thi
 ## Building a slice
 
 1. Settle any behavior SPEC.md leaves open, with the owner.
-2. Commit the SPEC.md change before any code.
+2. Update SPEC.md in the same PR. It doesn't need its own commit.
 3. Engine logic and its tests.
 4. Worker and D1: a migration and its test.
 5. UI on top.
