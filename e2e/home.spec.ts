@@ -309,9 +309,10 @@ const TABLETS: [number, number][] = [
   [1366, 1024],
 ]
 
-/** Two Split View windows (SPEC §2): the narrowest one, 507 wide, and a short one, 550 high. */
+/** Three Split View windows (SPEC §2): the narrowest one, 507 wide, half of a 12.9-inch iPad, 678 wide, and a short one, 550 high. */
 const SPLIT_VIEW: [number, number][] = [
   [507, 1180],
+  [678, 1024],
   [1180, 550],
 ]
 
@@ -396,6 +397,27 @@ function breaks(page: Page, panels: string) {
         if (!hit || !el.contains(hit))
           found.push(`${name(el)} "${el.textContent?.trim()}" is not what is at its own center`)
         if (area) area.scrollTop = before
+      }
+      // The actions row's buttons stay inside the row's right edge, and each label stays on one line.
+      for (const row of document.querySelectorAll('.practice-actions')) {
+        const edge = row.getBoundingClientRect().right
+        for (const el of row.querySelectorAll('.practice-buttons button')) {
+          const box = el.getBoundingClientRect()
+          if (box.right > edge + 1)
+            found.push(
+              `${name(el)} "${el.textContent?.trim()}" goes ${Math.round(box.right - edge)} past the actions row`,
+            )
+          const range = document.createRange()
+          // Only the label's own text counts; an icon's box sits at a different top.
+          const tops = new Set<number>()
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (!node.textContent?.trim()) continue
+            range.selectNodeContents(node)
+            for (const r of range.getClientRects()) tops.add(Math.round(r.top))
+          }
+          if (tops.size > 1) found.push(`${name(el)} "${el.textContent?.trim()}" wraps its label`)
+        }
       }
       // A panel that has more than fits must scroll.
       for (const el of document.querySelectorAll(panels)) {

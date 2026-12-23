@@ -12,6 +12,7 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ### Fixed
 
+- **Reading buttons stay on screen in Split View (children):** on the paid Reading questions, "Next" or "Check answers" could run off the screen in a window 600 to 744 wide, and "Read again" could wrap onto two lines. The note now moves above the buttons whenever it doesn't fit beside them, and every button stays inside the margins on one line.
 - **Her result screen is centered again (children):** after a math assignment or a paid Reading assignment, the heading, score and buttons sat against the left edge of the iPad. They are back in the middle with their usual spacing. The parent portal's reading result looks the same as before.
 - **A long Reading hint scrolls, and Next stays on screen in Split View (children):** a hint too long for its panel was cut off with no way to read the rest; it now scrolls inside the panel. In a 507 px wide window, Next ran off the right edge on the Reading questions; the buttons now fit.
 - **Pinch and double-tap no longer zoom her app (children):** the iPad ignored the zoom block inside the scrolling areas (Home, the passage, the work areas and the result), and a double tap could still zoom. Both are blocked now. Quick repeated taps on a number pad key still type each digit. The parent portal still zooms.
