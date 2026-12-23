@@ -404,7 +404,9 @@ function breaks(page: Page, panels: string) {
         for (const el of row.querySelectorAll('.practice-buttons button')) {
           const box = el.getBoundingClientRect()
           if (box.right > edge + 1)
-            found.push(`${name(el)} "${el.textContent?.trim()}" goes ${Math.round(box.right - edge)} past the actions row`)
+            found.push(
+              `${name(el)} "${el.textContent?.trim()}" goes ${Math.round(box.right - edge)} past the actions row`,
+            )
           const range = document.createRange()
           range.selectNodeContents(el)
           const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
