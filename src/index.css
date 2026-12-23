@@ -3642,29 +3642,42 @@ p {
   color: var(--l-link);
 }
 
-/* A Split View window (507 wide and up from there): the buttons take only the width of their label and the note moves above them, so Back, Read again and Next all fit on screen (SPEC §2). */
+/* The actions row wraps by itself (SPEC §2): a label stays on one line, a button gives up its minimum width only when the row is too narrow for it, and the note moves above the buttons when it doesn't fit beside them; the work area gives up the height. */
+.practice-actions {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 64px;
+}
+
+.practice-note {
+  flex: 0 1 auto;
+}
+
+.practice-buttons {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.practice-buttons .button-action,
+.practice-buttons .button-action-secondary {
+  flex: 0 1 220px;
+  min-width: min-content;
+  white-space: nowrap;
+}
+
+.practice-buttons .button-action-secondary {
+  flex-basis: 170px;
+}
+
+/* A Split View window: tighter buttons, so Back, Read again and Next all fit (SPEC §2). */
 @media (max-width: 599px) {
-  .button-action,
-  .button-action-secondary {
-    min-width: 0;
+  .practice-buttons .button-action,
+  .practice-buttons .button-action-secondary {
     padding: 0 var(--space-16);
-    white-space: nowrap;
   }
 
   .practice-buttons {
     gap: var(--space-8);
-  }
-
-  /* The note sits above the buttons, so the buttons have the whole row; the work area gives up the height. */
-  .practice-actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-8);
-    height: auto;
-  }
-
-  .practice-buttons {
-    justify-content: flex-end;
   }
 }
 
