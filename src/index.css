@@ -2823,7 +2823,7 @@ p {
 }
 
 /* A reading result's screen (SPEC §5.3). */
-.result {
+.parent-result {
   display: flex;
   flex-direction: column;
   align-items: flex-start;

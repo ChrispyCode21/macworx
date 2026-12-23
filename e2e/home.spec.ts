@@ -422,6 +422,17 @@ async function staysFixed(page: Page, screen: string) {
   for (const [[width, height], panels] of sizes) {
     await page.setViewportSize({ width, height })
     expect(await breaks(page, panels), `${screen} at ${width}x${height}`).toEqual([])
+    if (screen === 'math-result' || screen === 'reading-done') {
+      // Her result screen centers its heading and buttons in the window.
+      const centers = await page.evaluate(() =>
+        ['.result h1', '.result-buttons'].map((q) => {
+          const box = document.querySelector(q)!.getBoundingClientRect()
+          return box.left + box.width / 2 - innerWidth / 2
+        }),
+      )
+      for (const off of centers)
+        expect(Math.abs(off), `${screen} is centered at ${width}x${height}`).toBeLessThan(2)
+    }
   }
   await page.setViewportSize(own)
 }
