@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { walkChildScreens, walkPairScreen, type Snap } from './childScreens'
+import { WALKS, type Visit } from './childScreens'
 
 // `npm run screens`: photographs every child screen at the iPad sizes, saves each picture under screens/, and puts
 // them on two contact sheets (portrait.png, landscape.png) so a UI change can be looked at by opening two images.
@@ -38,10 +38,15 @@ figure{margin:0}figcaption{padding:2px 0 4px}img{display:block;border:1px solid 
 }
 
 /** Walks with a fresh page; each screen the walk reaches is photographed at every size. */
-async function photograph(browser: Browser, shots: Shot[], walk: (page: Page, snap: Snap) => Promise<void>) {
+async function photograph(
+  browser: Browser,
+  shots: Shot[],
+  walk: (page: Page, visit: Visit) => Promise<void>,
+) {
   const [start] = SIZES.portrait
   const context = await browser.newContext({
     hasTouch: true,
+    deviceScaleFactor: 1,
     viewport: { width: start[0], height: start[1] },
   })
   const page = await context.newPage()
@@ -65,14 +70,14 @@ test('photograph every child screen at the iPad sizes', async ({ browser }) => {
   rmSync(OUT, { recursive: true, force: true })
   mkdirSync(OUT, { recursive: true })
   const shots: Shot[] = []
-  await photograph(browser, shots, walkChildScreens)
-  await photograph(browser, shots, walkPairScreen)
+  for (const walk of WALKS) await photograph(browser, shots, walk)
 
   const sheets = [
-    { name: 'portrait', columns: 4, cell: 380 },
-    { name: 'landscape', columns: 3, cell: 520 },
+    { name: 'portrait', columns: 5, cell: 340 },
+    { name: 'landscape', columns: 4, cell: 440 },
   ] as const
-  const sheetPage = await browser.newPage()
+  // One pixel per pixel, so a sheet of this many pictures stays within the browser's image size limit.
+  const sheetPage = await browser.newPage({ deviceScaleFactor: 1 })
   for (const { name, columns, cell } of sheets) {
     const widths: readonly number[] = SIZES[name].map(([w]) => w)
     // Per screen, the smaller size first.
