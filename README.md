@@ -15,6 +15,10 @@ It's built around one rule: effort earns rewards, and nothing is ever taken away
 - **A parent dashboard** to see progress, pair devices and adjust anything.
 - **Works offline** on an iPad, installed from Safari to the home screen.
 
+## Preview on an iPad-sized window
+
+`npm run ipad` starts the dev server and opens a WebKit window at iPad size (1180×820) that updates as you save. Add `-- --portrait` (820×1180), `-- --size 744x1133` or `-- --short` (short content instead of the worst case). It needs WebKit from `npx playwright install webkit`. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## More
 
 - [SPEC.md](SPEC.md): what the app does, in detail.
