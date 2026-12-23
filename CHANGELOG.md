@@ -6,6 +6,10 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ## [Unreleased]
 
+### Added
+
+- **`npm run screens` (developers):** photographs every child screen with the longest content at the four iPad sizes and puts the pictures on two contact sheets, `screens/portrait.png` and `screens/landscape.png`.
+
 ### Fixed
 
 - **A long Reading hint scrolls, and Next stays on screen in Split View (children):** a hint too long for its panel was cut off with no way to read the rest; it now scrolls inside the panel. In a 507 px wide window, Next ran off the right edge on the Reading questions; the buttons now fit.

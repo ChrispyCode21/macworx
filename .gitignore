@@ -41,3 +41,6 @@ CLAUDE.local.md
 test-results
 playwright-report
 
+# Contact sheets and pictures of every child screen (npm run screens)
+/screens/
+
