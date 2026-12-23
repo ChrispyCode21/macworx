@@ -232,6 +232,7 @@ Height 64, space-between, centered.
 
 - **Left:** the note: row, gap 10, optional icon 20 (`--l-muted`) + note text.
 - **Right:** the buttons, row, gap 12.
+- **Narrow windows:** the row wraps by itself. When the note and the buttons don't fit side by side, the note goes above the buttons (the buttons stay on the right) and the row grows taller; the work area gives up the height. A button keeps its minimum width (220, secondary 170) when there is room and shrinks to its label when there isn't (padding 12 and gap 8 below 600). A label never wraps, and the buttons stay inside the row.
 
 ## 7. Shared components
 
