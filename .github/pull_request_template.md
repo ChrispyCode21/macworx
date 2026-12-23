@@ -13,5 +13,5 @@ CI checks formatting, lint (including engine purity), conventions (never-negativ
 - [ ] The engine (`src/engine/`) stays pure: no React, `fetch`, D1, clock or `Math.random`.
 - [ ] Payout values and grade cutoffs change only in the config module.
 - [ ] User-facing changes are in CHANGELOG.md under "Unreleased".
-- [ ] A PR that changes how a child screen looks: I ran `npm run screens`, opened `screens/portrait.png`, `screens/landscape.png` and the full-size picture of each screen I changed, and the PR says which I looked at and what I saw.
+- [ ] A PR that changes how a child screen looks: I ran `npm run screens`, opened every page of the contact sheets (`screens/portrait-1.png`, `screens/landscape-1.png` and the rest) and the full-size picture of each screen I changed, and the PR says which I looked at and what I saw.
 - [ ] Anything Playwright can't check was looked at on the iPad.

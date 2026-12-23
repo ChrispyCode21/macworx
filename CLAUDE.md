@@ -40,7 +40,7 @@ Standing instructions for every Claude session in this repo. Every run reads thi
 - `main` is protected. Work on a branch, push it, and open a PR with the template.
 - **One slice per PR:** one issue, one behavior.
 - **Size:** aim for 300 changed lines or fewer, not counting tests, lockfiles and generated files. Over 500, split it before asking for review. Parent portal slices may reach 600.
-- A PR that changes how a child screen looks (its CSS, layout or components): run `npm run screens`, open `screens/portrait.png` and `screens/landscape.png`, and open the full-size picture of each screen you changed. The PR says which pictures you looked at and what you saw. The reviewer opens the same sheets, and a UI PR without this is not ready to merge.
+- A PR that changes how a child screen looks (its CSS, layout or components): run `npm run screens`, open every page of the two contact sheets (`screens/portrait-1.png`, `portrait-2.png` and so on, then `screens/landscape-1.png` and so on), and open the full-size picture of each screen you changed. The PR says which pictures you looked at and what you saw. The reviewer opens the same pages, and a UI PR without this is not ready to merge.
 - Tests ship in the same PR as the code they cover.
 - Run `npm run check:all` before pushing. Never push red and wait for CI to find it.
 - No drive-by refactors. Add them to the cleanup issue instead.
