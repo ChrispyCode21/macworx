@@ -1,9 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addDays, generateMathAssignment, SPELLING } from '../src/engine'
-import { fastClock, skipReadyDelay } from './readyDelay'
-import { openMix, pickCell, startMath } from './mix'
+import { addDays, generateMathAssignment } from '../src/engine'
+import {
+  finishRight,
+  walkHomeAndMix,
+  walkMath,
+  walkReading,
+  walkReadingSample,
+  walkSpelling,
+  walkSpellingSample,
+  walkUnpaired,
+} from './childScreens'
+import { fastClock } from './readyDelay'
+import { startMath } from './mix'
 import { giveSpeech } from './speech'
-import { openWorstCase, WORST_TITLE } from './worstCase'
 
 // Her numbers on Home and the streak bonus on the result (SPEC §5.1, §6.8). The Worker is never reachable
 // here (every /api call answers 503), so what shows is the stored state plus the results not yet sent.
@@ -33,36 +42,6 @@ async function openApp(page: Page, paired: boolean, stored: Record<string, unkno
 async function noSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
-}
-
-/** Types the right answer to the problem on screen. */
-async function answer(page: Page) {
-  const problem = page.locator('.stacked')
-  const [a, b, op] = await Promise.all([
-    problem.getAttribute('data-a'),
-    problem.getAttribute('data-b'),
-    problem.getAttribute('data-operation'),
-  ])
-  const [x, y] = [Number(a), Number(b)]
-  const value = op === 'addition' ? x + y : op === 'subtraction' ? x - y : x * y
-  await skipReadyDelay(page)
-  await expect(page.locator('.pad[data-ready]')).toBeVisible()
-  const digits = op === 'multiplication' ? [...String(value)] : [...String(value)].reverse()
-  for (const digit of digits) await page.getByRole('button', { name: digit, exact: true }).click()
-  await expect(problem).toHaveAttribute('data-shown', String(value))
-}
-
-/** Answers every problem right from problem `from` and opens the result: with "See how I did", or by leaving with `lastButton`. */
-async function finishRight(page: Page, lastButton = 'See how I did', from = 1) {
-  for (let n = from; n <= 20; n++) {
-    await expect(page.getByText(`Problem ${n} of 20`)).toBeVisible()
-    await answer(page)
-    await page.getByRole('button', { name: 'Check' }).click()
-    // Next ignores taps for a moment after Check.
-    await skipReadyDelay(page)
-    await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
-    await page.getByRole('button', { name: n === 20 ? lastButton : 'Next' }).click()
-  }
 }
 
 const state = (over = {}) => ({
@@ -348,17 +327,6 @@ const BARS = '.practice-bar, .home-bar'
 /** The main buttons: the actions row, and Start on the mix screen. Done is in the actions row. */
 const MAIN_BUTTONS = '.practice-buttons button, .mix-start button'
 
-/** The safe areas of an installed iPad (status bar 24, home indicator 20); env() is 0 in the browser. */
-async function withSafeAreas(page: Page) {
-  await page.route('**/*.css', async (route) => {
-    const response = await route.fetch()
-    const body = (await response.text())
-      .replaceAll('env(safe-area-inset-top)', '24px')
-      .replaceAll('env(safe-area-inset-bottom)', '20px')
-    await route.fulfill({ response, body })
-  })
-}
-
 /** Everything that breaks the fixed screen right now, as readable lines (none when it holds). */
 function breaks(page: Page, panels: string) {
   return page.evaluate(
@@ -454,48 +422,30 @@ async function staysFixed(page: Page, screen: string) {
   for (const [[width, height], panels] of sizes) {
     await page.setViewportSize({ width, height })
     expect(await breaks(page, panels), `${screen} at ${width}x${height}`).toEqual([])
+    if (screen === 'math-result' || screen === 'reading-done') {
+      // Her result screen centers its heading and buttons in the window.
+      const centers = await page.evaluate(() =>
+        ['.result h1', '.result-buttons'].map((q) => {
+          const box = document.querySelector(q)!.getBoundingClientRect()
+          return box.left + box.width / 2 - innerWidth / 2
+        }),
+      )
+      for (const off of centers)
+        expect(Math.abs(off), `${screen} is centered at ${width}x${height}`).toBeLessThan(2)
+    }
   }
   await page.setViewportSize(own)
 }
 
 test('Home, the mix screen and Pair are a fixed size on every tablet', LANDSCAPE, async ({ page }) => {
-  await withSafeAreas(page)
-  // Pair shows only in the installed app.
-  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
-  await openApp(page, false)
-  await expect(page.getByRole('button', { name: 'Pair this device' })).toBeVisible()
-  await staysFixed(page, 'Home')
-  await page.getByRole('button', { name: 'Pair this device' }).click()
-  await expect(page.locator('.pad[data-ready]')).toBeVisible()
-  await staysFixed(page, 'Pair')
-  await page.goto('/')
-  await openMix(page)
-  for (const [operation, level] of [
-    ['Addition', 'Easy'],
-    ['Subtraction', 'Medium'],
-    ['Division', 'Hard'],
-  ])
-    await pickCell(page, operation, level)
-  await staysFixed(page, 'the mix screen')
+  await walkUnpaired(page, (screen) => staysFixed(page, screen))
 })
 
 test(
   'Home and the mix screen with the longest content are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
-    await withSafeAreas(page)
-    await openWorstCase(page)
-    await expect(page.getByRole('button', { name: 'Start Math', exact: true })).toBeVisible()
-    await expect(page.locator('.home-progress')).toContainText('9,999,999')
-    await staysFixed(page, 'Home')
-    await openMix(page)
-    for (const [operation, level] of [
-      ['Addition', 'Easy'],
-      ['Subtraction', 'Medium'],
-      ['Division', 'Hard'],
-    ])
-      await pickCell(page, operation, level)
-    await staysFixed(page, 'the mix screen')
+    await walkHomeAndMix(page, (screen) => staysFixed(page, screen))
   },
 )
 
@@ -503,21 +453,7 @@ test(
   'Math, its result and the result of a finished assignment with the longest content are a fixed size on every tablet',
   FULL,
   async ({ page }) => {
-    await withSafeAreas(page)
-    await openWorstCase(page)
-    await startMath(page)
-    await expect(page.locator('.pad[data-ready]')).toBeVisible()
-    await staysFixed(page, 'Math')
-    await answer(page)
-    await page.getByRole('button', { name: 'Check' }).click()
-    await expect(page.locator('.response-lead')).toBeVisible()
-    await staysFixed(page, 'Math after Check')
-    await skipReadyDelay(page)
-    await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
-    await page.getByRole('button', { name: 'Next' }).click()
-    await finishRight(page, 'See how I did', 2)
-    await expect(page.locator('.result')).toBeVisible()
-    await staysFixed(page, 'the result')
+    await walkMath(page, (screen) => staysFixed(page, screen))
   },
 )
 
@@ -525,31 +461,16 @@ test(
   'Spelling, its word after Check and its done screen with the longest content are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
-    await withSafeAreas(page)
-    await openWorstCase(page)
-    await page.getByRole('button', { name: 'Start Spelling', exact: true }).click()
-    await expect(page.getByRole('progressbar', { name: 'Word 1 of 2' })).toBeVisible()
-    await staysFixed(page, 'Spelling')
-    // The compact sizes (docs/DESIGN-PRACTICE.md §3): the word box keeps 78 in the frame and gives height back below.
-    const box = () => page.locator('.word-box').evaluate((el) => el.getBoundingClientRect().height)
-    await page.setViewportSize({ width: 1194, height: 834 })
-    expect(await box(), 'the word box keeps its 78 in the 1194x834 frame').toBeGreaterThanOrEqual(77)
-    await page.setViewportSize({ width: 1133, height: 744 })
-    expect(await box(), 'the word box gives height back on a short tablet').toBeLessThan(60)
-    for (let n = 1; n <= 2; n++) {
-      // The first word is the longest one, and she types the most the box takes.
-      await page
-        .getByRole('textbox', { name: 'Type the word' })
-        .fill(n === 1 ? 'q'.repeat(SPELLING.typedLength) : 'frend')
-      await page.getByRole('button', { name: 'Check' }).click()
-      await expect(page.locator('.response-equation')).toBeVisible()
-      await staysFixed(page, `Spelling word ${n} after Check`)
-      await skipReadyDelay(page)
-      await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
-      await page.getByRole('button', { name: n === 2 ? 'Finish' : 'Next' }).click()
-    }
-    await expect(page.getByText('You got 1 of 2 words right!').first()).toBeVisible()
-    await staysFixed(page, 'the Spelling done screen')
+    await walkSpelling(page, async (screen) => {
+      await staysFixed(page, screen)
+      if (screen !== 'spelling') return
+      // The compact sizes (docs/DESIGN-PRACTICE.md §3): the word box keeps 78 in the frame and gives height back below.
+      const box = () => page.locator('.word-box').evaluate((el) => el.getBoundingClientRect().height)
+      await page.setViewportSize({ width: 1194, height: 834 })
+      expect(await box(), 'the word box keeps its 78 in the 1194x834 frame').toBeGreaterThanOrEqual(77)
+      await page.setViewportSize({ width: 1133, height: 744 })
+      expect(await box(), 'the word box gives height back on a short tablet').toBeLessThan(60)
+    })
   },
 )
 
@@ -557,40 +478,7 @@ test(
   'Reading, its questions before and after Check and its done screen with the longest content are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
-    await withSafeAreas(page)
-    await openWorstCase(page)
-    await page.getByRole('button', { name: 'Start Reading', exact: true }).click()
-    await expect(page.getByRole('heading', { name: WORST_TITLE })).toBeVisible()
-    await staysFixed(page, 'the Reading passage')
-    const ready = async () => {
-      await skipReadyDelay(page)
-      await expect(page.locator('.practice-buttons button[data-ready]').last()).toBeVisible()
-    }
-    await ready()
-    await page.getByRole('button', { name: 'Next' }).click()
-    await expect(page.getByRole('progressbar', { name: 'Step 2 of 2 · Questions' })).toBeVisible()
-    // Five questions are three pairs: the first pair has Read again and Next, the second adds Back, the third has Check.
-    for (const pair of [1, 2, 3]) {
-      await staysFixed(page, `the Reading questions, pair ${pair}`)
-      for (const radiogroup of await page.getByRole('radiogroup').all())
-        await radiogroup.getByRole('radio').first().click()
-      await ready()
-      if (pair < 3) await page.getByRole('button', { name: 'Next', exact: true }).click()
-    }
-    await page.getByRole('button', { name: 'Check answers' }).click()
-    await expect(page.locator('[data-result]').first()).toBeVisible()
-    await staysFixed(page, 'the Reading questions after Check')
-    await ready()
-    // Back to the pair before: two long explanations.
-    await page.locator('.practice-buttons').getByRole('button', { name: 'Back', exact: true }).click()
-    await expect(page.locator('[data-result]')).toHaveCount(2)
-    await staysFixed(page, 'the Reading questions after Check, pair 2')
-    await ready()
-    await page.getByRole('button', { name: 'Next', exact: true }).click()
-    await ready()
-    await page.getByRole('button', { name: 'Done' }).click()
-    await expect(page.getByText('2 of 5 right')).toBeVisible()
-    await staysFixed(page, 'the Reading done screen')
+    await walkReading(page, (screen) => staysFixed(page, screen))
   },
 )
 
@@ -599,21 +487,7 @@ test(
   'Spelling, its word after Check and its done screen are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
-    await withSafeAreas(page)
-    await openApp(page, false)
-    await page.getByRole('button', { name: 'Start Spelling', exact: true }).click()
-    await staysFixed(page, 'Spelling')
-    for (let n = 1; n <= 8; n++) {
-      await page.getByRole('textbox', { name: 'Type the word' }).fill('frend')
-      await page.getByRole('button', { name: 'Check' }).click()
-      await expect(page.locator('.response-equation')).toBeVisible()
-      if (n === 1) await staysFixed(page, 'Spelling after Check')
-      await skipReadyDelay(page)
-      await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
-      await page.getByRole('button', { name: n === 8 ? 'Finish' : 'Next' }).click()
-    }
-    await expect(page.getByText('You finished all 8 words!').first()).toBeVisible()
-    await staysFixed(page, 'the Spelling done screen')
+    await walkSpellingSample(page, (screen) => staysFixed(page, screen))
   },
 )
 
@@ -621,26 +495,7 @@ test(
   'Reading, its questions before and after Check and its done screen are a fixed size on every tablet',
   LANDSCAPE,
   async ({ page }) => {
-    await withSafeAreas(page)
-    await openApp(page, false)
-    await page.getByRole('button', { name: 'Start Reading', exact: true }).click()
-    await staysFixed(page, 'the Reading passage')
-    await skipReadyDelay(page)
-    await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
-    await page.getByRole('button', { name: 'Next' }).click()
-    await expect(page.getByRole('progressbar', { name: 'Step 2 of 2 · Questions' })).toBeVisible()
-    await staysFixed(page, 'the Reading questions')
-    for (const radiogroup of await page.getByRole('radiogroup').all())
-      await radiogroup.getByRole('radio').first().click()
-    await skipReadyDelay(page)
-    await page.getByRole('button', { name: 'Check answers' }).click()
-    await expect(page.locator('[data-result]').first()).toBeVisible()
-    await staysFixed(page, 'the Reading questions after Check')
-    await skipReadyDelay(page)
-    await expect(page.locator('.practice-buttons button[data-ready]')).toBeVisible()
-    await page.getByRole('button', { name: 'Done' }).click()
-    await expect(page.getByText('You finished the passage and its questions!').first()).toBeVisible()
-    await staysFixed(page, 'the Reading done screen')
+    await walkReadingSample(page, (screen) => staysFixed(page, screen))
   },
 )
 

@@ -23,7 +23,7 @@ export function resultState(answer: ParentResult<{ result: ResultDetail }>): Res
 /** A reading result's screen (SPEC §5.3): the title, then each question with its choices, as recorded. */
 export function ResultView({ state, onBack }: { state: ResultState; onBack: () => void }) {
   return (
-    <div className="result">
+    <div className="parent-result">
       <PortalLink href={tabPath('overview')} onPlainClick={onBack} className="result-back">
         {COPY.parentBackToResults}
       </PortalLink>
