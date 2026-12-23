@@ -3660,20 +3660,29 @@ p {
 
 .practice-buttons .button-action,
 .practice-buttons .button-action-secondary {
-  flex: 0 1 220px;
+  flex: 0 1 auto;
+  width: 220px;
   min-width: min-content;
   white-space: nowrap;
 }
 
 .practice-buttons .button-action-secondary {
-  flex-basis: 170px;
+  width: 170px;
 }
 
 /* A Split View window: tighter buttons, so Back, Read again and Next all fit (SPEC §2). */
 @media (max-width: 599px) {
+  .button-action,
+  .button-action-secondary {
+    min-width: 0;
+    padding: 0 var(--space-16);
+    white-space: nowrap;
+  }
+
+  /* The narrowest window (507) has 427 px for three buttons: 12 px of padding is what fits. */
   .practice-buttons .button-action,
   .practice-buttons .button-action-secondary {
-    padding: 0 var(--space-16);
+    padding: 0 var(--space-12);
   }
 
   .practice-buttons {

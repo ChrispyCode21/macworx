@@ -408,9 +408,15 @@ function breaks(page: Page, panels: string) {
               `${name(el)} "${el.textContent?.trim()}" goes ${Math.round(box.right - edge)} past the actions row`,
             )
           const range = document.createRange()
-          range.selectNodeContents(el)
-          const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
-          if (lines.size > 1) found.push(`${name(el)} "${el.textContent?.trim()}" wraps its label`)
+          // Only the label's own text counts; an icon's box sits at a different top.
+          const tops = new Set<number>()
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (!node.textContent?.trim()) continue
+            range.selectNodeContents(node)
+            for (const r of range.getClientRects()) tops.add(Math.round(r.top))
+          }
+          if (tops.size > 1) found.push(`${name(el)} "${el.textContent?.trim()}" wraps its label`)
         }
       }
       // A panel that has more than fits must scroll.
