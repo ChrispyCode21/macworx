@@ -15,6 +15,7 @@ To release: in a PR, move the "Unreleased" notes under a new version heading and
 
 ### Added
 
+- **`npm run ipad` (developers):** a live iPad-sized WebKit window beside the editor that updates as files are saved, with the worst-case content on a paired iPad. `--portrait`, `--size WxH` and `--short` change it.
 - **Her iPad keeps up with new versions (children):** the app checks for a new version when it opens and each time she comes back to it, and changes to it on its own, but only while Home is showing, never during an assignment. Home shows the version in small print at the bottom. The parent portal is never reloaded this way.
 
 - **Audio status on an edited word (parents):** in Edit list, after you change a word or its sentence, its row says "Making audio…", then "Audio made." (or "Still needs audio."), so you can see it without scrolling to the top.

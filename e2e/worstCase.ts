@@ -100,30 +100,39 @@ export const WORST_SPELLING_RESULT = {
   words: [],
 }
 
+export interface FakeReply {
+  status?: number
+  json: unknown
+}
+
+/** The paired device's key and state, for the page's localStorage. */
+export const PAIRED = { key: KEY, state: WORST_STATE }
+
 /**
- * Opens the app on a paired device whose Worker answers with worst-case content. Math seeds come from the Worker,
+ * What the mocked Worker answers for an `/api/*` path with worst-case content. Math seeds come from the Worker,
  * and its result stays local (the other calls answer 503, as in e2e/home.spec.ts).
  */
+export function worstCaseReply(path: string): FakeReply {
+  if (path === '/api/state') return { json: WORST_STATE }
+  if (path === '/api/seeds') return { json: { seeds: [31] } }
+  if (path === '/api/reading/start') return { json: { attempt: 9, passage: WORST_PASSAGE } }
+  if (path === '/api/reading/result')
+    return { status: 201, json: { result: WORST_READING_RESULT, state: WORST_STATE } }
+  if (path === '/api/spelling/start') return { json: { attempt: 9, words: WORST_WORDS } }
+  if (path === '/api/spelling/result')
+    return { status: 201, json: { result: WORST_SPELLING_RESULT, state: WORST_STATE } }
+  return { status: 503, json: { error: 'busy' } }
+}
+
+/** Opens the app on a paired device whose Worker answers with worst-case content. */
 export async function openWorstCase(page: Page) {
   await giveSpeech(page)
-  await page.route('/api/**', (route) => {
-    const path = new URL(route.request().url()).pathname
-    if (path === '/api/state') return route.fulfill({ json: WORST_STATE })
-    if (path === '/api/seeds') return route.fulfill({ json: { seeds: [31] } })
-    if (path === '/api/reading/start') return route.fulfill({ json: { attempt: 9, passage: WORST_PASSAGE } })
-    if (path === '/api/reading/result')
-      return route.fulfill({ status: 201, json: { result: WORST_READING_RESULT, state: WORST_STATE } })
-    if (path === '/api/spelling/start') return route.fulfill({ json: { attempt: 9, words: WORST_WORDS } })
-    if (path === '/api/spelling/result')
-      return route.fulfill({ status: 201, json: { result: WORST_SPELLING_RESULT, state: WORST_STATE } })
-    return route.fulfill({ status: 503, json: { error: 'busy' } })
-  })
-  await page.addInitScript(
-    ({ key, state }) => {
-      localStorage.setItem('macworx.deviceKey', key)
-      localStorage.setItem('macworx.state', JSON.stringify(state))
-    },
-    { key: KEY, state: WORST_STATE },
+  await page.route('/api/**', (route) =>
+    route.fulfill(worstCaseReply(new URL(route.request().url()).pathname)),
   )
+  await page.addInitScript(({ key, state }) => {
+    localStorage.setItem('macworx.deviceKey', key)
+    localStorage.setItem('macworx.state', JSON.stringify(state))
+  }, PAIRED)
   await page.goto('/')
 }

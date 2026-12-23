@@ -9,6 +9,7 @@
     "build:cloudflare": "node scripts/cloudflare-build.mjs && npm run build",
     "lint": "oxlint",
     "typecheck": "tsc -b",
+    "ipad": "node scripts/ipad.mjs",
     "preview": "vite preview",
     "worker:dev": "npm run build && wrangler dev",
     "test": "vitest run",
