@@ -131,6 +131,10 @@ export async function walkSpelling(page: Page, visit: Visit) {
   await expect(page.getByRole('progressbar', { name: 'Word 1 of 2' })).toBeVisible()
   await visit('spelling')
   for (let n = 1; n <= 2; n++) {
+    if (n === 2) {
+      await expect(page.getByRole('progressbar', { name: 'Word 2 of 2' })).toBeVisible()
+      await visit('spelling-word-2')
+    }
     // The first word is the longest one, and she types the most the box takes.
     await page
       .getByRole('textbox', { name: 'Type the word' })
